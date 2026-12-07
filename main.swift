@@ -64,12 +64,23 @@ private let helperLabel = "local.lidawake.helper"
 /// Shell command for Turn ON: replace any old helper job, disable lid sleep, start a fresh helper.
 /// The helper runs as a launchd job, so it lives on after this command (and its password prompt) ends.
 /// The name tag is split ("$n-helper") so this command line itself never looks like a running helper.
+/// Lid sleep is never left disabled without a helper: "launchctl submit" can report success without
+/// starting anything, so the job is looked up afterwards, and if it is missing sleep goes back on.
 private func onCommand(expiry exp: Int, offRequestPath: String) -> String {
-    let startHelper = "n=lidawake; /bin/launchctl submit -l \(helperLabel) -- /bin/sh -c \(shellQuote(helperScript)) "
+    let startHelper = "/bin/launchctl submit -l \(helperLabel) -- /bin/sh -c \(shellQuote(helperScript)) "
         + "\"$n-helper\" \(shellQuote(offRequestPath)) \(exp) \(minBattery)"
-    return "/bin/launchctl remove \(helperLabel) >/dev/null 2>&1; "
-        + "\(pmsetPath) -a disablesleep 1 && \(startHelper)"
+    return [
+        "n=lidawake",
+        "/bin/launchctl remove \(helperLabel) >/dev/null 2>&1",
+        "\(pmsetPath) -a disablesleep 1 && \(startHelper) && \(helperJobExists) && exit 0",
+        "\(pmsetPath) -a disablesleep 0",
+        "echo \(shellQuote(noHelperMessage)) >&2",
+        "exit 1",
+    ].joined(separator: "\n")
 }
+
+private let helperJobExists = "/bin/launchctl list \(helperLabel) >/dev/null 2>&1"
+private let noHelperMessage = "Lid Awake could not start its auto-off, so it switched itself off again."
 
 private let onPrompt = "Lid Awake wants to keep your Mac awake with the lid closed."
 private let setupPrompt = "Lid Awake wants to let you turn it on and off without a password."
@@ -124,18 +135,27 @@ private func rootHelperRunning() -> Bool {
         .contains { $0.hasPrefix("root ") && $0.contains(helperTag) }
 }
 
+private enum SudoOn { case on, refused, noHelper }
+
 /// Turn ON with no password: the sudo rule disables lid sleep, then a helper starts as a launchd user job.
-private func sudoTurnOn(expiry exp: Int, offRequestPath: String) -> Bool {
+private func sudoTurnOn(expiry exp: Int, offRequestPath: String) -> SudoOn {
     guard run(sudoPath, ["-n", pmsetPath, "-a", "disablesleep", "1"]).status == 0 else {
-        log("password-free ON refused by sudo"); return false
+        log("password-free ON refused by sudo"); return .refused
     }
     log("password-free ON, expiry \(exp)")
     run("/bin/launchctl", ["remove", helperLabel])
     run("/bin/launchctl", ["submit", "-l", helperLabel, "--", "/bin/sh", "-c", helperScript, helperTag,
                            offRequestPath, String(exp), String(minBattery), "sudo"])
-    return true
+    // Never leave lid sleep disabled without a helper ("submit" can report success without starting one).
+    guard run("/bin/launchctl", ["list", helperLabel]).status == 0 else {
+        log("password-free ON: auto-off did not start, switching off again")
+        sudoTurnOff()
+        return .noHelper
+    }
+    return .on
 }
 
+@discardableResult
 private func sudoTurnOff() -> Bool {
     let ok = run(sudoPath, ["-n", pmsetPath, "-a", "disablesleep", "0"]).status == 0
     log(ok ? "password-free OFF" : "password-free OFF refused by sudo")
@@ -229,9 +249,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let secs = max(0, Int(args[i + 1]) ?? 0)
             let exp = secs > 0 ? Int(Date().timeIntervalSince1970) + secs : 0
             try? FileManager.default.removeItem(at: offRequest)
-            let ok = sudoTurnOn(expiry: exp, offRequestPath: offRequest.path)
+            let ok = sudoTurnOn(expiry: exp, offRequestPath: offRequest.path) == .on
             if ok { expiry = TimeInterval(exp) }
-            print(ok ? "on" : "sudo refused"); exit(ok ? 0 : 1)
+            print(ok ? "on" : "not on (see log.txt)"); exit(ok ? 0 : 1)
         }
         if args.contains("--sudo-off") { let ok = sudoTurnOff(); print(ok ? "off" : "sudo refused"); exit(ok ? 0 : 1) }
 
@@ -287,6 +307,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             menu.addItem(.separator())
             menu.addItem(action("Turn OFF", #selector(turnOff)))
+            if expiry > Date().timeIntervalSince1970 {
+                menu.addItem(action("Add 1 hour", #selector(addOneHour)))
+            }
             if !helperOK {
                 menu.addItem(action("Restart auto-off", #selector(restartAutoOff)))
             }
@@ -355,6 +378,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func onOneHour() { turnOn(seconds: 3600) }
     @objc private func onThreeHours() { turnOn(seconds: 3 * 3600) }
     @objc private func onNoLimit() { turnOn(seconds: 0) }
+    /// Moves the end time one hour later. Like every Turn ON, this replaces the helper with a new one.
+    @objc private func addOneHour() {
+        turnOn(seconds: max(0, Int(expiry - Date().timeIntervalSince1970)) + 3600)
+    }
     /// Keeps the current end time (or no limit) and starts a new helper.
     @objc private func restartAutoOff() {
         let left = Int(expiry - Date().timeIntervalSince1970)
@@ -367,14 +394,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Password-free first. A root helper left from a password ON can only be replaced as root,
         // so in that case (and whenever sudo refuses) use the password path.
-        let viaSudo = passwordFreeReady() && !rootHelperRunning()
-            && sudoTurnOn(expiry: exp, offRequestPath: offRequest.path)
-        if !viaSudo {
+        var viaSudo = false
+        var failure: String?
+        if passwordFreeReady() && !rootHelperRunning() {
+            switch sudoTurnOn(expiry: exp, offRequestPath: offRequest.path) {
+            case .on: viaSudo = true
+            case .noHelper: failure = noHelperMessage
+            case .refused: break
+            }
+        }
+        if !viaSudo && failure == nil {
             switch runAdmin(onCommand(expiry: exp, offRequestPath: offRequest.path), prompt: onPrompt) {
             case .cancelled: return
-            case .failed(let msg): showError("Couldn’t turn Lid Awake on.", msg); return
+            case .failed(let msg): failure = msg
             case .ok: break
             }
+        }
+        if let failure {
+            // A failed ON switches lid sleep back on, which also ends a session that was already on.
+            lastOn = sleepDisabled()
+            if !lastOn { expiry = 0 }
+            refreshIcon(on: lastOn)
+            showError("Couldn’t turn Lid Awake on.", failure)
+            return
         }
         expiry = TimeInterval(exp)
         userTurnedOff = false

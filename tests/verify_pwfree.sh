@@ -44,6 +44,7 @@ check "9 lid sleep disabled" "$(flag)" 1
 check "10 one helper, running as $ME (not root)" "$(helpers) $(roothelpers)" "1 0"
 check "11 helper is a launchd user job" "$(job)" 1
 echo "--- menu while ON ---"; "$APP" --print-menu; echo "---"
+check "11b menu offers Add 1 hour while a timer runs" "$("$APP" --print-menu | grep -c 'Add 1 hour')" 1
 T0=$(date +%s); touch "$REQ"
 for i in {1..20}; do [[ "$(flag)" == 0 ]] && break; sleep 0.5; done
 check "12 helper switched sleep back on through sudo" "$(flag)" 0

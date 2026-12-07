@@ -10,15 +10,20 @@ Click the cup in the menu bar (outline = off, filled = on):
 
 - **For 1 hour / For 3 hours / Until I turn it off** — keeps the Mac awake with the lid closed. With a timer, the time left shows next to the cup.
 - **Turn OFF** — back to normal sleep.
+- **Add 1 hour** — while a timer is running, moves its end one hour later. Without password-free mode this asks for your password, like turning on.
 - **Don’t ask for my password…** — optional, see below.
 
-It turns itself off when the timer ends, when the battery drops to 20% while unplugged, or when the Mac gets hot (the hot check needs the menu bar app to be running). A notification says why.
+It turns itself off when the timer ends, when the battery drops to 20% while unplugged, or when the Mac gets hot (the hot check needs the menu bar app to be running). A notification says why. If the lid is closed at that moment, it also puts the Mac to sleep, the way a closed Mac normally is. With the lid closed on an outside display, where closing the lid doesn't sleep the Mac, it leaves the Mac awake.
 
 **Don't leave a closed, awake laptop in a zipped bag.** A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.
 
 ## How it works
 
 Turning on starts a small **safety helper** ([`helper.sh`](helper.sh)) as a launchd job (`local.lidawake.helper`). Every 3 seconds it checks the timer, the battery, and an off-request file (`~/Library/Application Support/LidAwake/off-request`). When any of them says stop, it switches normal sleep back on, removes its own launchd job (launchd would otherwise restart it), and exits. Turn OFF in the menu just creates the off-request file, so it never needs a password.
+
+Right after switching normal sleep back on, the helper asks macOS (`ioreg`) two things: is the lid closed, and does a closed lid sleep this Mac right now. Only when both are yes does it run `pmset sleepnow`.
+
+Lid-closed mode is never left on without the helper. `launchctl submit` can report success without starting anything, so Turn ON looks the job up afterwards; if it isn't there, it switches normal sleep back on and shows an error.
 
 There are two modes:
 
@@ -52,13 +57,15 @@ zsh install.sh    # copies it to ~/Applications and starts it
 
 ## Tests
 
-None of these change your real power settings:
+None of these call the real `pmset`:
 
 ```bash
-zsh tests/test_helper.sh       # helper logic with fake pmset/sudo/launchctl (26 checks)
+zsh tests/test_helper.sh       # helper logic with fake pmset/sudo/launchctl and a fake lid (36 checks)
 zsh tests/test_setup.sh        # password-free setup script against a temp folder (15 checks)
-zsh tests/test_on_command.sh   # the app's real Turn ON script, run as you with a fake pmset (14 checks)
+zsh tests/test_on_command.sh   # the app's real Turn ON script, run as you with a fake pmset (20 checks)
 ```
+
+Run `test_on_command.sh` only while Lid Awake is off. It uses the real launchd job name (`local.lidawake.helper`) and the real off-request file, so if Lid Awake is on it can stop the real safety helper or make it switch Lid Awake off.
 
 These two run against the installed app and **do** switch lid-closed mode on and off. Each waits for one click from you:
 
@@ -75,6 +82,14 @@ Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--pr
 - The overheating cut-off
 - Running lid-closed on battery alone (the 20% cut-off covers it)
 - Logging out while on in password-free mode (the user-level helper stops with your session)
+- Going to sleep when it turns itself off with the lid closed, and staying awake on an outside display (both tested only with a fake lid)
+- **Add 1 hour** in the default (password) mode, where it has to replace a running root helper. In password-free mode, turning on twice in a row was checked on the real system and replaced the helper; clicking the menu item itself was not
+- The switch back to normal sleep when the helper can't start. It is tested for the password Turn ON script with a fake `pmset`, but not for the password-free path and not on the real system
+
+## Borrowed ideas
+
+- Sleeping the Mac when a session ends with the lid closed, and adding time to a running session: [krishhgg/Insomnia](https://github.com/krishhgg/Insomnia).
+- Never switching sleep off unless something is in place to switch it back on: [felix-hh/insomnia](https://github.com/felix-hh/insomnia).
 
 ## Uninstall
 
