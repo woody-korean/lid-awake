@@ -1,0 +1,84 @@
+# Lid Awake
+
+A small macOS menu bar app that keeps a MacBook running with the lid closed — for example, to let a long job keep working while you carry the laptop somewhere — and switches normal sleep back on by itself.
+
+Under the hood it toggles `pmset -a disablesleep 1|0`. macOS's own keep-awake tools (`caffeinate`, Amphetamine-style apps) only stop *idle* sleep; closing the lid still sleeps the Mac unless an external display is connected. `disablesleep` is undocumented, so treat it as "works on the Macs it was tested on" (Apple Silicon, macOS 26).
+
+## Using it
+
+Click the cup in the menu bar (outline = off, filled = on):
+
+- **For 1 hour / For 3 hours / Until I turn it off** — keeps the Mac awake with the lid closed. With a timer, the time left shows next to the cup.
+- **Turn OFF** — back to normal sleep.
+- **Don’t ask for my password…** — optional, see below.
+
+It turns itself off when the timer ends, when the battery drops to 20% while unplugged, or when the Mac gets hot (the hot check needs the menu bar app to be running). A notification says why.
+
+**Don't leave a closed, awake laptop in a zipped bag.** A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.
+
+## How it works
+
+Turning on starts a small **safety helper** ([`helper.sh`](helper.sh)) as a launchd job (`local.lidawake.helper`). Every 3 seconds it checks the timer, the battery, and an off-request file (`~/Library/Application Support/LidAwake/off-request`). When any of them says stop, it switches normal sleep back on, removes its own launchd job (launchd would otherwise restart it), and exits. Turn OFF in the menu just creates the off-request file, so it never needs a password.
+
+There are two modes:
+
+| | Default | Password-free (opt-in) |
+|---|---|---|
+| Turn ON | asks for your admin password | no prompt |
+| Turn OFF | no prompt | no prompt |
+| Helper runs as | root (system launchd job) | you (user launchd job) |
+| Changes to your Mac | none | adds `/etc/sudoers.d/lidawake` |
+
+**Password-free mode** adds exactly this sudoers rule (your account name in front):
+
+```
+you ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 1, /usr/bin/pmset -a disablesleep 0
+```
+
+Only those two command lines become password-free — other `pmset` options, shells and everything else still ask. The trade-off: any app running under your account could also switch lid-closed mode on or off. Setup checks the rule with `visudo -cf` in a root-only temp file before installing it as `root:wheel 0440`, then checks the whole sudo setup and takes the file back out if that fails. Clicking the item again (it has a ✓) removes the rule; that asks for your password and turns Lid Awake off.
+
+In the default mode the helper script is embedded in the app binary and passed to `/bin/sh -c`, so root never runs a separate, editable script file.
+
+Every password or sudo action is logged to `~/Library/Application Support/LidAwake/log.txt`.
+
+## Build and install
+
+Needs Xcode (or the Command Line Tools) for `swiftc`.
+
+```bash
+zsh build.sh      # builds ./build/Lid Awake.app (ad-hoc signed)
+zsh install.sh    # copies it to ~/Applications and starts it
+```
+
+## Tests
+
+None of these change your real power settings:
+
+```bash
+zsh tests/test_helper.sh       # helper logic with fake pmset/sudo/launchctl (26 checks)
+zsh tests/test_setup.sh        # password-free setup script against a temp folder (15 checks)
+zsh tests/test_on_command.sh   # the app's real Turn ON script, run as you with a fake pmset (14 checks)
+```
+
+These two run against the installed app and **do** switch lid-closed mode on and off. Each waits for one click from you:
+
+```bash
+zsh tests/verify_root_mode.sh  # waits for a password Turn ON, then tests the password-free OFF path
+zsh tests/verify_pwfree.sh     # waits for password-free setup, then checks the rule and ON/OFF
+```
+
+Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--print-menu`, `--print-on-script <expiry>`, `--print-setup-script <user>`, `--password-free-status`, `--sudo-on <seconds>`, `--sudo-off`, `--background` (start without opening the menu).
+
+## Not tested yet
+
+- How the notifications look
+- The overheating cut-off
+- Running lid-closed on battery alone (the 20% cut-off covers it)
+- Logging out while on in password-free mode (the user-level helper stops with your session)
+
+## Uninstall
+
+1. If **Don’t ask for my password** has a ✓, click it to remove the rule (or: `sudo rm /etc/sudoers.d/lidawake`).
+2. Turn Lid Awake off, then quit it.
+3. Delete `~/Applications/Lid Awake.app`, `~/Library/Application Support/LidAwake`, and run `defaults delete local.lidawake`.
+4. Check that normal sleep is on: `pmset -g | grep SleepDisabled` should show `0` (fix with `sudo pmset -a disablesleep 0`).
