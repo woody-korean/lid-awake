@@ -201,6 +201,87 @@ private func remaining(_ seconds: TimeInterval) -> String {
     return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
 }
 
+// MARK: - Cup animation
+// The cup fills when Lid Awake turns on, drains when it turns off, and sloshes when you add time.
+// Each is a short run of images drawn from the two cup symbols. Nothing moves in between, and
+// nothing moves at all when "Reduce motion" is on in System Settings.
+
+private let cupWave: CGFloat = 1.0        // height of the ripple on the coffee, in points
+// The two symbols only differ between these two levels (under the saucer and over the rim they are
+// the same), so the moves stay inside them: no frames where nothing changes, and each move ends
+// exactly on the plain symbol. tests/test_icon.sh checks that.
+private let cupLow: CGFloat = 0.05, cupHigh: CGFloat = 0.93
+
+private func cupSymbol(on: Bool) -> NSImage? {
+    let img = NSImage(systemSymbolName: on ? "cup.and.saucer.fill" : "cup.and.saucer",
+                      accessibilityDescription: on ? "Lid Awake on" : "Lid Awake off")
+    img?.isTemplate = true
+    return img
+}
+
+/// The cup filled up to `level`: 0 is exactly the empty symbol, 1 is exactly the full one.
+/// Below the rippled surface the full symbol shows, above it the empty one.
+private func cupImage(level: CGFloat, ripple: CGFloat) -> NSImage? {
+    guard let empty = cupSymbol(on: false), let full = cupSymbol(on: true) else { return nil }
+    let size = empty.size
+    let img = NSImage(size: size, flipped: false) { rect in
+        let mid = -cupWave + level * (size.height + 2 * cupWave)
+        func surface(_ x: CGFloat) -> NSPoint {
+            NSPoint(x: x, y: mid + cupWave * sin(x / size.width * 4 * .pi + ripple))
+        }
+        func side(_ edge: CGFloat) -> NSBezierPath {     // everything between the surface and y = edge
+            let path = NSBezierPath()
+            path.move(to: NSPoint(x: 0, y: edge))
+            for x in stride(from: CGFloat(0), through: size.width, by: 0.5) { path.line(to: surface(x)) }
+            path.line(to: NSPoint(x: size.width, y: edge))
+            path.close()
+            return path
+        }
+        for (symbol, edge) in [(full, CGFloat(0)), (empty, size.height)] {
+            NSGraphicsContext.saveGraphicsState()
+            side(edge).addClip()
+            symbol.draw(in: rect)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return true
+    }
+    img.isTemplate = true
+    return img
+}
+
+private enum CupMove {
+    case fill, drain, slosh
+    /// Coffee level for each frame, at 30 frames a second.
+    var levels: [CGFloat] {
+        switch self {
+        case .fill: return (1...12).map { cupLow + (cupHigh - cupLow) * CGFloat($0) / 12 }       // rises steadily, like pouring
+        case .drain: return (1...10).map { cupHigh - (cupHigh - cupLow) * CGFloat($0) / 10 }
+        case .slosh: return (1...12).map { cupHigh - 0.45 * sin(CGFloat($0) / 12 * .pi) }        // dips and comes back
+        }
+    }
+    func frames() -> [NSImage] {
+        levels.enumerated().compactMap { cupImage(level: $1, ripple: CGFloat($0) * 0.9) }
+    }
+}
+
+/// PNG of an image, black on white and enlarged, so the frames can be looked at and compared.
+private func cupPNG(_ img: NSImage, scale: CGFloat = 8) -> Data? {
+    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(img.size.width * scale),
+                                     pixelsHigh: Int(img.size.height * scale), bitsPerSample: 8,
+                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+    rep.size = img.size                     // before the context is made, so one point covers `scale` pixels
+    guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = ctx
+    let rect = NSRect(origin: .zero, size: img.size)
+    NSColor.white.setFill()
+    rect.fill()
+    img.draw(in: rect)
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.representation(using: .png, properties: [:])
+}
+
 // MARK: - App
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -211,6 +292,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var userTurnedOff = false
     private var autoOffReason: String?
     private var warnedHot = false
+    private var cupShowsOn: Bool?           // what the cup shows, or is moving towards
+    private var cupTimer: Timer?
     private let defaults = UserDefaults.standard
     private let supportDir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/LidAwake", isDirectory: true)
@@ -254,6 +337,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print(ok ? "on" : "not on (see log.txt)"); exit(ok ? 0 : 1)
         }
         if args.contains("--sudo-off") { let ok = sudoTurnOff(); print(ok ? "off" : "sudo refused"); exit(ok ? 0 : 1) }
+        if let i = args.firstIndex(of: "--icon-frames"), i + 1 < args.count {     // debug: write every cup frame as a PNG
+            let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var images: [(String, NSImage?)] = [("off", cupSymbol(on: false)), ("on", cupSymbol(on: true))]
+            for (name, move) in [("fill", CupMove.fill), ("drain", .drain), ("slosh", .slosh)] {
+                for (n, frame) in move.frames().enumerated() { images.append((String(format: "%@-%02d", name, n + 1), frame)) }
+            }
+            for (name, img) in images {
+                guard let img, let data = cupPNG(img) else { print("FAILED \(name)"); exit(1) }
+                try? data.write(to: dir.appendingPathComponent(name + ".png"))
+            }
+            print("\(images.count) images"); exit(0)
+        }
+        if args.contains("--demo-icon") {      // debug: a second cup plays the animations for a few seconds, then quits
+            statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            showCup(on: false)
+            let steps: [(Double, () -> Void)] = [
+                (1.0, { self.showCup(on: true) }), (2.5, { self.play(.slosh, endOn: true) }), (4.0, { self.showCup(on: false) }),
+                (5.5, { self.showCup(on: true) }), (7.0, { self.play(.slosh, endOn: true) }), (8.5, { self.showCup(on: false) }),
+                (10.0, { exit(0) }),
+            ]
+            for (delay, step) in steps { DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: step) }
+            return
+        }
 
         if let id = Bundle.main.bundleIdentifier,
            NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
@@ -356,12 +463,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
+    /// Shows the cup for a state. A change of state fills or drains it; the same state leaves it alone.
+    private func showCup(on: Bool) {
+        guard let button = statusItem?.button, cupShowsOn != on else { return }
+        let first = cupShowsOn == nil
+        cupShowsOn = on
+        if first { button.image = cupSymbol(on: on) } else { play(on ? .fill : .drain, endOn: on) }
+    }
+
+    /// Steps through the frames of a move, then leaves the plain symbol.
+    private func play(_ move: CupMove, endOn on: Bool) {
+        cupTimer?.invalidate()
+        cupTimer = nil
+        guard let button = statusItem?.button else { return }
+        var frames = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? [] : move.frames()
+        frames.append(cupSymbol(on: on) ?? NSImage())
+        var next = 0
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+            button.image = frames[next]
+            next += 1
+            if next == frames.count { timer.invalidate(); self?.cupTimer = nil }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cupTimer = timer
+        timer.fire()
+    }
+
     private func refreshIcon(on: Bool) {
         guard let button = statusItem?.button else { return }
-        let img = NSImage(systemSymbolName: on ? "cup.and.saucer.fill" : "cup.and.saucer",
-                          accessibilityDescription: on ? "Lid Awake on" : "Lid Awake off")
-        img?.isTemplate = true
-        button.image = img
+        showCup(on: on)
         let now = Date().timeIntervalSince1970
         if on && expiry > now {
             let m = Int((expiry - now).rounded(.up)) / 60
@@ -389,6 +519,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func turnOn(seconds: Int) {
+        let wasOn = lastOn
         try? FileManager.default.removeItem(at: offRequest)
         let exp = seconds > 0 ? Int(Date().timeIntervalSince1970) + seconds : 0
 
@@ -424,6 +555,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         warnedHot = false
         lastOn = sleepDisabled()
         refreshIcon(on: lastOn)
+        if wasOn && lastOn { play(.slosh, endOn: true) }     // it was already on: the cup just got topped up
         if lastOn {
             notify("Lid Awake: ON", seconds > 0
                    ? "Stays awake with the lid closed until \(clock(TimeInterval(exp)))."

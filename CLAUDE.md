@@ -14,6 +14,7 @@ zsh install.sh                 # kills the running app, replaces ~/Applications/
 zsh tests/test_helper.sh       # helper.sh against fake pmset/sudo/launchctl/ioreg; needs no build
 zsh tests/test_setup.sh        # password-free setup script against a temp folder; needs a build
 zsh tests/test_on_command.sh   # real Turn ON script with a fake pmset but the real launchctl; needs a build
+zsh tests/test_icon.sh         # cup animation frames exported as PNGs to build/icontest; needs a build
 ```
 
 There is no test runner and no per-check selector: a "single test" is one script. Each prints `PASS`/`FAIL` lines and a `== N passed, M failed ==` summary. **The exit status is 0 even when checks fail, so read the summary line.** There is no linter.
@@ -48,7 +49,9 @@ Both paths keep one rule: lid sleep is never left disabled without a helper. `la
 
 **Auto-off.** Timer and low battery are checked by the helper every 3 s. The overheating check is not in the helper: it lives in the app's 5 s `poll()` (`ProcessInfo.thermalState`), which asks the helper to stop via the off-request file.
 
-**Debug flags and tests.** The `--print-on-script`, `--print-setup-script`, `--print-menu`, `--password-free-status`, `--sudo-on`, `--sudo-off` branches at the top of `applicationDidFinishLaunching` exist so the tests can exercise the real generated scripts. The tests sandbox those scripts by `sed`-rewriting literal strings, so changing any of these silently breaks the sandboxing (the test would then hit the real system or stop matching):
+**Cup animation.** The menu bar cup fills on Turn ON, drains on Turn OFF and sloshes on "Add 1 hour". Frames are drawn on demand by `cupImage(level:ripple:)`: the filled symbol below a rippled line, the outline symbol above it. `showCup(on:)` only animates when the shown state changes, and `play` runs a 30 fps timer for the length of one move (at most half a second) and then stops. Keep it that way: nothing may animate while the state is steady, because the app exists to save battery, and `Reduce motion` must skip the frames. `cupLow` and `cupHigh` are tied to the shape of the two SF Symbols: outside that range the symbols are identical, which is what lets every move end byte-for-byte on the plain symbol (`test_icon.sh` checks this, so it will fail if a new macOS redraws the cup). `--demo-icon` shows the moves in the menu bar without touching power settings.
+
+**Debug flags and tests.** The `--print-on-script`, `--print-setup-script`, `--print-menu`, `--password-free-status`, `--sudo-on`, `--sudo-off`, `--icon-frames` branches at the top of `applicationDidFinishLaunching` exist so the tests can exercise the real generated scripts. The tests sandbox those scripts by `sed`-rewriting literal strings, so changing any of these silently breaks the sandboxing (the test would then hit the real system or stop matching):
 
 - in `helper.sh`: the `PMSET=/usr/bin/pmset`, `SUDO=/usr/bin/sudo`, `LAUNCHCTL=/bin/launchctl`, `IOREG=/usr/sbin/ioreg` and `INTERVAL=3` lines
 - in `main.swift`: `/usr/bin/pmset`, `/etc/sudoers.d/lidawake`, `-o root -g wheel `, the `/usr/sbin/visudo -c >/dev/null` check, `/bin/launchctl submit` (swapped for `/usr/bin/true` to test the missing-helper rollback), and the ` with prompt "…" with administrator privileges` tail produced by `adminSource`

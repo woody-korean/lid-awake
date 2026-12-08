@@ -13,6 +13,8 @@ Click the cup in the menu bar (outline = off, filled = on):
 - **Add 1 hour** — while a timer is running, moves its end one hour later. Without password-free mode this asks for your password, like turning on.
 - **Don’t ask for my password…** — optional, see below.
 
+The cup fills when Lid Awake turns on, drains when it turns off, and sloshes when you add an hour. Each takes under half a second and nothing moves in between. With **Reduce motion** on in System Settings the cup just switches.
+
 It turns itself off when the timer ends, when the battery drops to 20% while unplugged, or when the Mac gets hot (the hot check needs the menu bar app to be running). A notification says why. If the lid is closed at that moment, it also puts the Mac to sleep, the way a closed Mac normally is. With the lid closed on an outside display, where closing the lid doesn't sleep the Mac, it leaves the Mac awake.
 
 **Don't leave a closed, awake laptop in a zipped bag.** A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.
@@ -63,6 +65,7 @@ None of these call the real `pmset`:
 zsh tests/test_helper.sh       # helper logic with fake pmset/sudo/launchctl and a fake lid (36 checks)
 zsh tests/test_setup.sh        # password-free setup script against a temp folder (15 checks)
 zsh tests/test_on_command.sh   # the app's real Turn ON script, run as you with a fake pmset (20 checks)
+zsh tests/test_icon.sh         # the cup animations, frame by frame as PNGs in build/icontest (13 checks)
 ```
 
 Run `test_on_command.sh` only while Lid Awake is off. It uses the real launchd job name (`local.lidawake.helper`) and the real off-request file, so if Lid Awake is on it can stop the real safety helper or make it switch Lid Awake off.
@@ -74,11 +77,12 @@ zsh tests/verify_root_mode.sh  # waits for a password Turn ON, then tests the pa
 zsh tests/verify_pwfree.sh     # waits for password-free setup, then checks the rule and ON/OFF
 ```
 
-Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--print-menu`, `--print-on-script <expiry>`, `--print-setup-script <user>`, `--password-free-status`, `--sudo-on <seconds>`, `--sudo-off`, `--background` (start without opening the menu).
+Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--print-menu`, `--print-on-script <expiry>`, `--print-setup-script <user>`, `--password-free-status`, `--sudo-on <seconds>`, `--sudo-off`, `--icon-frames <folder>` (write every cup frame as a PNG), `--demo-icon` (a second cup plays the animations in the menu bar for 10 seconds, then quits; changes nothing), `--background` (start without opening the menu).
 
 ## Not tested yet
 
 - How the notifications look
+- How the cup animations look in the real menu bar (checked only as exported frames)
 - The overheating cut-off
 - Running lid-closed on battery alone (the 20% cut-off covers it)
 - Logging out while on in password-free mode (the user-level helper stops with your session)
