@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" width="96" height="80" role="img" aria-label="A filled coffee cup on a saucer">
+  <defs>
+    <path id="bowl" d="M9 11C9 22.5 13.5 28.5 22 28.5S35 22.5 35 11"/>
+    <ellipse id="rim" cx="22" cy="11" rx="13" ry="4.2"/>
+    <mask id="full" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="40">
+      <g fill="#fff" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="22" cy="31.5" rx="19.5" ry="6"/>
+        <g fill="#000" stroke="#000" stroke-width="6.4"><use href="#bowl"/><use href="#rim"/></g>
+        <path fill="none" d="M34.5 14.6C39.6 13.4 43.4 15.4 43 18.6S38.4 23.4 33 22.4"/>
+        <use href="#bowl"/><use href="#rim"/>
+        <ellipse cx="22" cy="11" rx="10.6" ry="2.5" fill="#000" stroke="none"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="48" height="40" fill="#c98a3c" mask="url(#full)"/>
+</svg>

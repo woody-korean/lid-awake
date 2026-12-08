@@ -59,3 +59,12 @@ Both paths keep one rule: lid sleep is never left disabled without a helper. `la
 The fake `pmset` records `sleepnow` in its own file (`build/drytest/sleep_calls`), separate from `calls`, because `test_on_command.sh` compares `calls` exactly.
 
 When changing one of those strings, update the matching `sed` expression in `tests/test_helper.sh`, `tests/test_setup.sh` or `tests/test_on_command.sh` in the same change.
+
+## Website and README pictures
+
+`docs/` is the GitHub Pages site (https://woody-korean.github.io/lid-awake/), served as plain files (`.nojekyll`); nothing builds it. Preview it with any static server, for example `python3 -m http.server 4173 --directory docs`.
+
+- `docs/index.html` is the whole page: inline CSS and JS, no external files. English is the HTML itself. Simplified Chinese is the `ZH` table in its script, keyed by `data-i18n`, plus the `T.zh` strings the script writes itself. A new or changed sentence needs both.
+- The page repeats text from the app and the README. The demo's menu and notifications copy the wording of `rebuild()`, `turnOn`, `finishOff` and `poll` in `main.swift` (in `renderMenu`, and in the static menu in the HTML that shows without JavaScript). `docs/demo.svg`, the picture in the README, draws the same OFF menu. The helper loop from `helper.sh` and the README's "Not tested yet" list are copied too. When one of those changes, change the page and the picture with it.
+- The demo's menu stays English in the Chinese version, because the app has no Chinese text.
+- The cup on the page and in `docs/cup.svg` is drawn for the site (the `cup-bowl`, `cup-rim` and `cup-handle` shapes); it is not Apple's symbol. The page's cup animation uses the same frame levels as `CupMove.levels`.

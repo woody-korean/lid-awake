@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lid Awake: keep a MacBook running with the lid closed</title>
+<meta name="description" content="A small macOS menu bar app that keeps a MacBook running with the lid closed, and switches normal sleep back on by itself.">
+<meta property="og:title" content="Lid Awake">
+<meta property="og:description" content="Keep a MacBook running with the lid closed. It switches normal sleep back on by itself.">
+<meta property="og:type" content="website">
+<link rel="alternate" hreflang="en" href="?lang=en">
+<link rel="alternate" hreflang="zh-Hans" href="?lang=zh">
+<meta name="theme-color" content="#f5efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15100c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'><defs><path id='b' d='M9 11C9 22.5 13.5 28.5 22 28.5S35 22.5 35 11'/><ellipse id='r' cx='22' cy='11' rx='13' ry='4.2'/><mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='48' height='40'><g fill='%23fff' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='22' cy='31.5' rx='19.5' ry='6'/><g fill='%23000' stroke='%23000' stroke-width='6.4'><use href='%23b'/><use href='%23r'/></g><path fill='none' d='M34.5 14.6C39.6 13.4 43.4 15.4 43 18.6S38.4 23.4 33 22.4'/><use href='%23b'/><use href='%23r'/><ellipse cx='22' cy='11' rx='10.6' ry='2.5' fill='%23000' stroke='none'/></g></mask></defs><rect width='48' height='40' fill='%23c98a3c' mask='url(%23m)'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5efe6;
+  --panel: #fbf7f0;
+  --ink: #1f1711;
+  --muted: #6a5d50;
+  --line: rgba(31, 23, 17, .14);
+  --accent: #96500f;
+  --code-bg: #ede4d6;
+  --menu-bg: rgba(248, 244, 239, .82);
+  --menu-ink: #1d1814;
+  --menu-dim: rgba(29, 24, 20, .5);
+  --menu-sep: rgba(29, 24, 20, .12);
+  --menu-edge: rgba(0, 0, 0, .18);
+  --menu-hi: #c2701f;
+  --serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15100c;
+    --panel: #1d1611;
+    --ink: #f2e9dd;
+    --muted: #a99b8c;
+    --line: rgba(242, 233, 221, .13);
+    --accent: #e3a55c;
+    --code-bg: #211913;
+    --menu-bg: rgba(44, 37, 32, .8);
+    --menu-ink: #f4eee8;
+    --menu-dim: rgba(244, 238, 232, .5);
+    --menu-sep: rgba(244, 238, 232, .14);
+    --menu-edge: rgba(255, 255, 255, .2);
+    --menu-hi: #cc7a26;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+[id] { scroll-margin-top: 24px; }
+
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
+.cup { display: block; fill: currentColor; }
+
+/* ---------- top bar ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 22px; padding-bottom: 22px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -.01em; text-decoration: none; color: var(--ink); }
+.brand .cup { width: 27px; height: 22.5px; color: var(--accent); }
+.top nav { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--ink); }
+.lang { all: unset; box-sizing: border-box; padding: 3px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.lang:hover { border-color: var(--ink); }
+.lang:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lang[hidden] { display: none; }
+
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; padding-top: 52px; padding-bottom: 100px; }
+.eyebrow, .kicker { font-family: var(--mono); font-size: 12.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); margin: 0 0 16px; }
+h1, h2, h3 { text-wrap: balance; }
+h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(2.7rem, 5.3vw, 4.5rem); line-height: 1.02; letter-spacing: -.025em; margin: 0 0 24px; }
+h1 em { color: var(--accent); }
+.lede { font-size: 1.2rem; line-height: 1.55; color: var(--muted); margin: 0 0 30px; max-width: 31em; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 15.5px/1.2 var(--sans); padding: 12px 19px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); text-decoration: none; cursor: pointer; }
+.btn:hover { border-color: var(--ink); color: var(--ink); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.btn.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn:disabled { opacity: .38; cursor: not-allowed; border-color: var(--line); }
+.btn.small { font-size: 14px; padding: 9px 15px; }
+.fine { font-size: 14px; color: var(--muted); margin: 0; max-width: 34em; }
+
+/* ---------- the MacBook ---------- */
+.demo { min-width: 0; }
+.mac { position: relative; padding: 0 5%; }
+.mac-stage { position: relative; perspective: 1700px; perspective-origin: 50% 100%; }
+.mac-lid {
+  position: relative;
+  background: #0d0b0a;
+  border-radius: 18px 18px 6px 6px;
+  padding: 11px 11px 13px;
+  box-shadow: inset 0 0 0 1.5px #3d3833, 0 40px 80px -40px rgba(0, 0, 0, .6);
+  transform-origin: 50% 100%;
+  transition: transform .8s cubic-bezier(.6, .05, .3, 1);
+}
+.mac[data-lid="closed"] .mac-lid { transform: rotateX(-90deg); }
+.mac-base { position: relative; height: 15px; margin: 0 -5.5%; border-radius: 3px 3px 14px 14px; background: linear-gradient(#dad5cf, #a59f98 55%, #7c7670); }
+.mac-base::before { content: ""; position: absolute; left: 50%; top: 0; width: 15%; height: 6px; transform: translateX(-50%); border-radius: 0 0 8px 8px; background: #8a847d; }
+.mac-base::after { content: ""; position: absolute; left: 4.6%; right: 4.6%; bottom: 100%; height: 9px; border-radius: 9px 9px 0 0; background: linear-gradient(#e6e1db, #bab4ad); opacity: 0; transition: opacity .15s; }
+.mac[data-lid="closed"] .mac-base::after { opacity: 1; transition-delay: .62s; }
+.mac-status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 0 6%; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.mac[data-lid="closed"] .mac-status { opacity: 1; visibility: visible; transition: opacity .4s .5s; }
+.mac-status strong { font-family: var(--serif); font-weight: 600; font-size: clamp(2rem, 4.2vw, 3rem); line-height: 1.05; letter-spacing: -.02em; }
+.mac-status span { color: var(--muted); max-width: 25em; }
+
+.screen {
+  position: relative;
+  aspect-ratio: 16 / 10.4;
+  border-radius: 8px;
+  overflow: hidden;
+  container-type: inline-size;
+  background:
+    radial-gradient(110% 85% at 12% 105%, #d17a2c 0%, rgba(209, 122, 44, 0) 58%),
+    radial-gradient(80% 75% at 95% 0%, #6a2f55 0%, rgba(106, 47, 85, 0) 62%),
+    radial-gradient(60% 60% at 60% 60%, #7a3b1e 0%, rgba(122, 59, 30, 0) 70%),
+    linear-gradient(160deg, #2c1b13, #130d0a);
+}
+.ui { position: absolute; inset: 0; color: #fff; font: clamp(11px, 2.25cqw, 13.5px)/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; }
+.menubar { position: absolute; inset: 0 0 auto 0; height: 2em; display: flex; align-items: center; justify-content: space-between; padding: 0 .5em 0 .9em; background: rgba(24, 16, 12, .3); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); font-weight: 500; }
+.mb-left, .mb-right { display: flex; align-items: center; white-space: nowrap; }
+.mb-left { gap: 1.25em; }
+.mb-right { gap: .5em; }
+.mb-left b { font-weight: 700; }
+.mb-sys { width: .82em; height: .82em; border-radius: 50%; background: currentColor; }
+.mb-clock { padding-right: .4em; font-variant-numeric: tabular-nums; }
+.notch { position: absolute; left: 50%; top: 0; width: 14%; height: 1.62em; transform: translateX(-50%); border-radius: 0 0 .65em .65em; background: #0d0b0a; }
+.status { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 1.65em; padding: 0 .5em; border-radius: .4em; cursor: pointer; font-variant-numeric: tabular-nums; }
+.status:hover, .status[aria-expanded="true"] { background: rgba(255, 255, 255, .22); }
+.status:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.status .cup { width: 1.62em; height: 1.35em; }
+.status-label:not(:empty) { margin-left: .4em; }
+
+.term { position: absolute; left: 5%; top: 25%; width: 55%; border-radius: .75em; overflow: hidden; background: rgba(19, 15, 13, .9); box-shadow: 0 0 0 .5px rgba(255, 255, 255, .2), 0 1.2em 3em rgba(0, 0, 0, .45); }
+.term-bar { position: relative; display: flex; align-items: center; gap: .45em; padding: .55em .7em; background: rgba(255, 255, 255, .07); }
+.term-bar i { width: .78em; height: .78em; border-radius: 50%; background: #5b524c; }
+.term-bar span { position: absolute; left: 0; right: 0; text-align: center; font-size: .92em; opacity: .65; }
+.term pre { margin: 0; padding: .7em .9em 1em; font: .82em/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #ebe1d5; }
+.term .dim { opacity: .55; }
+.term .caret { display: inline-block; width: .55em; height: 1.05em; vertical-align: text-bottom; background: #ebe1d5; }
+
+.menu, .note { background: var(--menu-bg); color: var(--menu-ink); -webkit-backdrop-filter: blur(28px) saturate(1.7); backdrop-filter: blur(28px) saturate(1.7); box-shadow: 0 0 0 .5px var(--menu-edge), 0 1.3em 3.2em rgba(0, 0, 0, .45); }
+.menu { position: absolute; z-index: 3; top: 2.2em; right: .5em; min-width: 17em; max-width: calc(100% - 1em); padding: .38em; border-radius: .6em; }
+.menu[hidden], .note[hidden] { display: none; }
+.menu .info, .mi { display: block; width: 100%; padding: .27em .8em; border-radius: .4em; text-align: left; }
+.mi { all: unset; box-sizing: border-box; display: block; width: 100%; padding: .27em .8em; border-radius: .4em; white-space: nowrap; cursor: default; }
+.mi:hover, .mi:focus-visible { background: var(--menu-hi); color: #fff; outline: none; }
+.menu .info { color: var(--menu-dim); }
+.menu .info.title { color: var(--menu-ink); font-weight: 600; }
+.menu .info.head { font-size: .85em; font-weight: 600; padding-top: .5em; }
+.menu hr { height: 1px; margin: .36em .8em; border: 0; background: var(--menu-sep); }
+.note { position: absolute; z-index: 2; top: 2.6em; right: .7em; width: 23em; max-width: calc(100% - 1.4em); display: grid; grid-template-columns: auto 1fr; gap: .75em; align-items: center; padding: .75em .9em; border-radius: 1.15em; }
+.note-app { display: grid; place-items: center; width: 2.5em; height: 2.5em; border-radius: .62em; background: linear-gradient(#3b2a1f, #1b130e); color: #f0c078; }
+.note-app .cup { width: 1.7em; height: 1.42em; }
+.note b { display: block; font-weight: 600; }
+.note span { color: var(--menu-dim); }
+.note.show { animation: note-in .4s cubic-bezier(.2, .9, .3, 1); }
+@keyframes note-in { from { transform: translateX(110%); } }
+
+.demo-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
+.narration { min-height: 4.6em; margin: 16px auto 0; max-width: 34em; text-align: center; font-size: 15px; line-height: 1.5; color: var(--muted); }
+
+@container (max-width: 470px) {
+  .mb-extra { display: none; }
+  .mb-date { display: none; }
+  .term { top: auto; bottom: 7%; width: 72%; }
+}
+
+/* ---------- sections ---------- */
+.section { border-top: 1px solid var(--line); padding: 92px 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; }
+h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.9rem, 3.1vw, 2.55rem); line-height: 1.1; letter-spacing: -.02em; margin: 0; }
+h3 { font-size: 1.05rem; line-height: 1.3; margin: 0 0 6px; }
+.body > :first-child { margin-top: 0; }
+.body p { margin: 0 0 1.1em; max-width: 39em; }
+.body p.big { font-size: 1.22rem; line-height: 1.5; }
+.body .quiet, .quiet { color: var(--muted); }
+code { font-family: var(--mono); font-size: .86em; padding: .12em .3em; border-radius: 5px; background: var(--code-bg); overflow-wrap: anywhere; }
+pre.code { position: relative; margin: 0 0 1.4em; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); font: 13.5px/1.65 var(--mono); overflow-x: auto; tab-size: 2; }
+pre.code code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
+pre.code .c { color: var(--muted); }
+pre.code.soft { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nb { white-space: nowrap; }
+.codecap { margin: 0 0 8px; font: 12.5px var(--mono); color: var(--muted); }
+
+.versus { margin: 30px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; max-width: 39em; }
+.body .versus-cap { max-width: none; margin: 0; padding: 12px 20px; font: 12.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.versus-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 15px 20px; }
+.versus-row + .versus-row { border-top: 1px solid var(--line); }
+.versus-row b { font-weight: 600; white-space: nowrap; }
+.versus-row .no { color: var(--muted); font-weight: 500; }
+.versus-row .yes { color: var(--accent); }
+
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 34px 0; }
+.trio svg { display: block; width: 30px; height: 30px; margin-bottom: 14px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.trio p { margin: 0; font-size: 15.5px; color: var(--muted); }
+.warn { margin: 34px 0 0; padding: 18px 22px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: var(--panel); max-width: 39em; }
+.warn strong { display: block; }
+
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 36px; margin: 34px 0 0; padding: 0; list-style: none; counter-reset: n; }
+.notes li { counter-increment: n; font-size: 15.5px; color: var(--muted); }
+.notes li::before { content: counter(n, decimal-leading-zero); display: block; margin-bottom: 8px; font: 12.5px var(--mono); color: var(--accent); }
+.notes h3 { color: var(--ink); }
+
+.tablewrap { overflow-x: auto; margin: 0 0 1.6em; }
+table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+th, td { padding: 13px 16px 13px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+thead th { font: 12.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 400; }
+tbody th { font-weight: 400; color: var(--muted); white-space: nowrap; }
+
+.cupshow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 40px; align-items: center; margin: 36px 0 0; }
+.cupstage { display: grid; place-items: center; width: 220px; height: 190px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+.cupstage .cup { width: 144px; height: 120px; }
+.cupbtns { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; max-width: 520px; }
+.strip .cup { width: 100%; height: auto; aspect-ratio: 6 / 5; padding: 3px; border: 1px solid var(--line); border-radius: 6px; }
+.stripcap { margin: 10px 0 0; font: 12.5px var(--mono); color: var(--muted); }
+
+.untested { margin: 26px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 36px; font-size: 15.5px; color: var(--muted); }
+.untested li { break-inside: avoid; padding: 10px 0 10px 22px; border-top: 1px solid var(--line); position: relative; }
+.untested li::before { content: ""; position: absolute; left: 2px; top: 1.15em; width: 9px; height: 9px; border: 1.5px solid var(--accent); border-radius: 50%; }
+
+.install { position: relative; max-width: 44em; }
+.copy { position: absolute; top: 10px; right: 10px; font: 600 12.5px var(--sans); padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.copy:hover { border-color: var(--ink); }
+details { max-width: 44em; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+details ol { margin: 0 0 18px; padding-left: 1.3em; color: var(--muted); font-size: 15.5px; }
+details li { margin-bottom: 6px; }
+
+footer { border-top: 1px solid var(--line); padding: 44px 0 64px; font-size: 14.5px; color: var(--muted); }
+.foot { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; }
+.foot p { margin: 0 0 .8em; max-width: 44em; }
+.foot .brand { margin-bottom: 10px; }
+
+/* ---------- Simplified Chinese ---------- */
+html:lang(zh) {
+  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --sans: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+html:lang(zh) body { line-height: 1.75; }
+html:lang(zh) h1 { line-height: 1.16; letter-spacing: 0; }
+html:lang(zh) h2 { line-height: 1.28; letter-spacing: 0; }
+html:lang(zh) .lede, html:lang(zh) .body p.big { line-height: 1.7; }
+html:lang(zh) .mac-status strong { letter-spacing: 0; }
+html:lang(zh) em { font-style: normal; }
+html:lang(zh) .body em { -webkit-text-emphasis: filled dot; text-emphasis: filled dot; -webkit-text-emphasis-position: under right; text-emphasis-position: under right; }
+
+@media (max-width: 980px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 52px; padding-top: 30px; padding-bottom: 72px; }
+}
+@media (max-width: 860px) {
+  .section { padding: 64px 0; }
+  .cols, .foot { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .trio { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .notes { grid-template-columns: minmax(0, 1fr); }
+  .untested { columns: 1; }
+}
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  pre.code { font-size: 12.5px; padding: 16px; }
+  .install pre.code { padding-top: 50px; }
+  .wrap { padding-left: 20px; padding-right: 20px; }
+  .top nav { gap: 18px; }
+  .top nav .opt { display: none; }
+  .mac { padding: 0 3%; }
+  .mac-base { margin: 0 -3.5%; }
+  .mac-lid { padding: 8px 8px 10px; border-radius: 14px 14px 5px 5px; }
+  .screen { aspect-ratio: 1 / 1.04; }
+  .cupshow { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  table { font-size: 14.5px; }
+  th, td { padding-right: 12px; }
+  tbody th { white-space: normal; }
+  .strip { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; }
+  .cupstage { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .mac-lid, .mac-status, .mac-base::after { transition: none !important; }
+  .note.show { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- The cup, drawn for this page: an outline and a filled version that share one silhouette. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="cup-bowl" d="M9 11C9 22.5 13.5 28.5 22 28.5S35 22.5 35 11"/>
+    <ellipse id="cup-rim" cx="22" cy="11" rx="13" ry="4.2"/>
+    <path id="cup-handle" d="M34.5 14.6C39.6 13.4 43.4 15.4 43 18.6S38.4 23.4 33 22.4"/>
+    <mask id="cup-empty" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="40">
+      <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="22" cy="31.5" rx="19.5" ry="6"/>
+        <g fill="#000" stroke="#000" stroke-width="6.4"><use href="#cup-bowl"/><use href="#cup-rim"/></g>
+        <use href="#cup-handle"/>
+        <g fill="#000" stroke="none"><use href="#cup-bowl"/><use href="#cup-rim"/></g>
+        <use href="#cup-bowl"/><use href="#cup-rim"/>
+      </g>
+    </mask>
+    <mask id="cup-full" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="40">
+      <g fill="#fff" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="22" cy="31.5" rx="19.5" ry="6"/>
+        <g fill="#000" stroke="#000" stroke-width="6.4"><use href="#cup-bowl"/><use href="#cup-rim"/></g>
+        <use href="#cup-handle" fill="none"/>
+        <use href="#cup-bowl"/><use href="#cup-rim"/>
+        <ellipse cx="22" cy="11" rx="10.6" ry="2.5" fill="#000" stroke="none"/>
+      </g>
+    </mask>
+  </defs>
+</svg>
+
+<header class="top wrap">
+  <a class="brand" href="#top">
+    <svg class="cup" viewBox="0 0 48 40" aria-hidden="true"><rect width="48" height="40" mask="url(#cup-full)"/></svg>
+    Lid Awake
+  </a>
+  <nav id="nav" aria-label="Sections">
+    <a class="opt" href="#how" data-i18n="nav.how">How it works</a>
+    <a class="opt" href="#modes" data-i18n="nav.modes">Modes</a>
+    <a href="#install" data-i18n="nav.install">Install</a>
+    <a href="https://github.com/woody-korean/lid-awake">GitHub</a>
+    <button class="lang" id="lang-btn" type="button" lang="zh-CN" hidden>中文</button>
+  </nav>
+</header>
+
+<main>
+<section class="hero wrap" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow" data-i18n="hero.eyebrow">macOS menu bar app</p>
+    <h1 data-i18n="hero.h1">Close the lid.<br><em>Keep it running.</em></h1>
+    <p class="lede" data-i18n="hero.lede">Lid Awake keeps a MacBook running with the lid closed, so a long job can finish while you carry the laptop somewhere. Then it switches normal sleep back on by itself.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install" data-i18n="hero.build">Build from source</a>
+      <a class="btn" href="#how" data-i18n="hero.how">How it works</a>
+    </div>
+    <p class="fine" data-i18n="hero.fine">Builds for Apple Silicon, macOS 14 or later. One Swift file, one shell script, no package manager.</p>
+  </div>
+
+  <div class="demo">
+    <div class="mac" id="mac" data-lid="open">
+      <div class="mac-stage">
+        <!-- The screen shows the app's real menu, which is in English. -->
+        <div class="mac-lid" id="lid" lang="en">
+          <div class="screen">
+            <div class="ui">
+              <div class="term" aria-hidden="true">
+                <div class="term-bar"><i></i><i></i><i></i><span>backup</span></div>
+                <pre><span class="dim">~ $</span> rsync -a ~/Projects /Volumes/Backup
+<span class="dim">sending incremental file list</span>
+Projects/render/frame_0412.exr
+<span class="caret"></span></pre>
+              </div>
+
+              <div class="menubar">
+                <div class="mb-left" aria-hidden="true">
+                  <span class="mb-sys"></span><b>Terminal</b><span class="mb-extra">Shell</span><span class="mb-extra">Edit</span><span class="mb-extra">View</span>
+                </div>
+                <div class="notch" aria-hidden="true"></div>
+                <div class="mb-right">
+                  <button class="status" id="cup-status" type="button" aria-haspopup="menu" aria-expanded="true" aria-controls="menu" aria-label="Lid Awake: OFF">
+                    <svg class="cup" id="mb-cup" viewBox="0 0 48 40" aria-hidden="true">
+                      <clipPath id="clip-mb"><path d="M0 40H48V40H0Z"/></clipPath>
+                      <rect width="48" height="40" mask="url(#cup-empty)"/>
+                      <g clip-path="url(#clip-mb)"><rect width="48" height="40" mask="url(#cup-full)"/></g>
+                    </svg>
+                    <span class="status-label" id="mb-label"></span>
+                  </button>
+                  <span class="mb-clock" aria-hidden="true"><span class="mb-date" id="mb-date">Tue Dec 8</span> <span id="mb-time">9:41</span></span>
+                </div>
+              </div>
+
+              <div class="menu" id="menu" role="menu" aria-label="Lid Awake">
+                <div class="info title">Lid Awake is OFF</div>
+                <div class="info">Your Mac sleeps when you close the lid.</div>
+                <hr>
+                <div class="info head">Stay awake with the lid closed</div>
+                <button class="mi" type="button" role="menuitem">For 1 hour</button>
+                <button class="mi" type="button" role="menuitem">For 3 hours</button>
+                <button class="mi" type="button" role="menuitem">Until I turn it off</button>
+                <hr>
+                <div class="info">Turns off by itself at 20% battery or if the Mac gets hot</div>
+                <button class="mi" type="button" role="menuitem">Don’t ask for my password…</button>
+                <hr>
+                <button class="mi" type="button" role="menuitem">Quit</button>
+              </div>
+
+              <div class="note" id="note" hidden>
+                <div class="note-app"><svg class="cup" viewBox="0 0 48 40" aria-hidden="true"><rect width="48" height="40" mask="url(#cup-full)"/></svg></div>
+                <div><b id="note-title"></b><span id="note-body"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mac-status" aria-hidden="true">
+          <strong id="st-title">Asleep.</strong>
+          <span id="st-body">Lid closed, Mac asleep.</span>
+        </div>
+      </div>
+      <div class="mac-base"></div>
+    </div>
+
+    <div class="demo-controls">
+      <button class="btn small" id="lid-btn" type="button">Close the lid</button>
+      <button class="btn small" id="skip-btn" type="button" data-i18n="demo.skip" disabled>Skip to the end of the timer</button>
+    </div>
+    <p class="narration" id="narration" aria-live="polite">Try it: pick a duration in the menu, then close the lid.</p>
+  </div>
+</section>
+
+<section class="section" id="why">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="why.k">01 · Why</p>
+      <h2 data-i18n="why.h">Keep-awake apps stop at the lid.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="why.p1">macOS’s own keep-awake tools, <code>caffeinate</code> and Amphetamine-style apps, only stop <em>idle</em> sleep. Close the lid and the Mac still sleeps, unless an external display is connected.</p>
+      <p data-i18n="why.p2">Lid Awake flips the one setting that changes that: <code>pmset -a disablesleep</code>. The setting is undocumented, so treat it as “works on the Macs it was tested on”: Apple Silicon, macOS 26.</p>
+      <div class="versus">
+        <p class="versus-cap" data-i18n="why.cap">Lid closed, no display attached</p>
+        <div class="versus-row"><span data-i18n="why.r1"><code>caffeinate</code>, Amphetamine-style apps</span><b class="no" data-i18n="why.r1v">Mac sleeps</b></div>
+        <div class="versus-row"><span>Lid Awake</span><b class="yes" data-i18n="why.r2v">Mac keeps running</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="auto-off">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="off.k">02 · Auto-off</p>
+      <h2 data-i18n="off.h">It turns itself back off.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="off.big">Normal sleep comes back when any one of these happens, and a notification says why.</p>
+      <div class="trio">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 2.2M9.5 2.8h5"/></svg>
+          <h3 data-i18n="off.t1h">The timer ends</h3>
+          <p data-i18n="off.t1">One hour, three hours, or no limit. Add an hour while it runs.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7.5" width="16.5" height="9" rx="2.6"/><path d="M21.5 10.6v2.8"/><rect x="5" y="10" width="2.8" height="4" rx=".7" fill="currentColor" stroke="none"/></svg>
+          <h3 data-i18n="off.t2h">The battery reaches 20%</h3>
+          <p data-i18n="off.t2">Only while the Mac is unplugged.</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.6V5a2 2 0 0 1 4 0v8.6a4.2 4.2 0 1 1-4 0Z"/><circle cx="12" cy="17.3" r="1.5" fill="currentColor" stroke="none"/><path d="M12 15.8V9"/></svg>
+          <h3 data-i18n="off.t3h">The Mac gets hot</h3>
+          <p data-i18n="off.t3">The menu bar app does this check, so it has to be running.</p>
+        </div>
+      </div>
+      <p data-i18n="off.p">If the lid is closed at that moment, Lid Awake also puts the Mac to sleep, the way a closed Mac normally is. With the lid closed on an outside display, where closing the lid doesn’t sleep the Mac, it leaves the Mac awake.</p>
+      <aside class="warn">
+        <strong data-i18n="off.warnh">Don’t leave a closed, awake laptop in a zipped bag.</strong>
+        <span data-i18n="off.warn">A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.</span>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="how.k">03 · How it works</p>
+      <h2 data-i18n="how.h">A small helper does the watching.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="how.big">Turning on starts a safety helper as a launchd job, <code>local.lidawake.helper</code>. Every 3 seconds it checks the timer, the battery and an off-request file. When any of them says stop, it switches normal sleep back on, removes its own launchd job and exits.</p>
+      <p class="codecap" data-i18n="how.cap">helper.sh, the whole loop</p>
+<pre class="code" lang="en"><code>while :; do
+  [ "$(lid_flag)" = "1" ] || finish
+  off=0
+  if [ -n "$REQ" ] &amp;&amp; [ -e "$REQ" ]; then off=1; fi
+  if [ "$EXPIRY" -gt 0 ] &amp;&amp; [ "$(/bin/date +%s)" -ge "$EXPIRY" ]; then off=1; fi
+  batt=$("$PMSET" -g batt)
+  case "$batt" in
+    *"Battery Power"*)
+      pct=$(printf "%s\n" "$batt" | /usr/bin/grep -Eo "[0-9]+%" | /usr/bin/head -1 | /usr/bin/tr -d "%")
+      if [ -n "$pct" ] &amp;&amp; [ "$pct" -le "$MIN_BATTERY" ]; then off=1; fi
+      ;;
+  esac
+  if [ "$off" = 1 ]; then
+    turn_off
+    if [ "$(lid_flag)" != "1" ]; then     <span class="c"># if switching off failed, try again next round</span>
+      if lid_shut; then "$PMSET" sleepnow &gt;/dev/null 2&gt;&amp;1; fi
+      finish
+    fi
+  fi
+  /bin/sleep "$INTERVAL"
+done</code></pre>
+      <ol class="notes">
+        <li>
+          <h3 data-i18n="how.n1h">Turn OFF never needs a password</h3>
+          <span data-i18n="how.n1">The menu just creates the off-request file. The helper sees it and switches sleep back on.</span>
+        </li>
+        <li>
+          <h3 data-i18n="how.n2h">Never on without the helper</h3>
+          <span data-i18n="how.n2"><code>launchctl submit</code> can report success without starting anything, so Turn ON looks the job up afterwards. If it isn’t there, it switches normal sleep back on and shows an error.</span>
+        </li>
+        <li>
+          <h3 data-i18n="how.n3h">A closed Mac goes to sleep</h3>
+          <span data-i18n="how.n3">Right after switching sleep back on, the helper asks <code>ioreg</code> two things: is the lid closed, and does a closed lid sleep this Mac right now. Only when both are yes does it run <code>pmset sleepnow</code>.</span>
+        </li>
+        <li>
+          <h3 data-i18n="how.n4h">Root never runs an editable file</h3>
+          <span data-i18n="how.n4">In the default mode the helper script is embedded in the app binary and passed to <code>/bin/sh -c</code>.</span>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="modes">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="modes.k">04 · Modes</p>
+      <h2 data-i18n="modes.h">With a password, or without.</h2>
+    </div>
+    <div class="body">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th data-i18n="modes.default">Default</th><th data-i18n="modes.free">Password-free (opt-in)</th></tr></thead>
+          <tbody>
+            <tr><th data-i18n="modes.on">Turn ON</th><td data-i18n="modes.onD">asks for your admin password</td><td data-i18n="modes.np">no prompt</td></tr>
+            <tr><th data-i18n="modes.off">Turn OFF</th><td data-i18n="modes.np">no prompt</td><td data-i18n="modes.np">no prompt</td></tr>
+            <tr><th data-i18n="modes.as">Helper runs as</th><td data-i18n="modes.asD">root (system launchd job)</td><td data-i18n="modes.asF">you (user launchd job)</td></tr>
+            <tr><th data-i18n="modes.chg">Changes to your Mac</th><td data-i18n="modes.none">none</td><td data-i18n="modes.adds">adds <code>/etc/<wbr>sudoers.d/<wbr>lidawake</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="modes.p1">Password-free mode adds exactly this sudoers rule, with your account name in front:</p>
+<pre class="code soft" lang="en"><code>you ALL=(root) NOPASSWD: <span class="nb">/usr/bin/pmset -a disablesleep 1,</span> <span class="nb">/usr/bin/pmset -a disablesleep 0</span></code></pre>
+      <p data-i18n="modes.p2">Only those two command lines become password-free. Other <code>pmset</code> options, shells and everything else still ask. The trade-off: any app running under your account could also switch lid-closed mode on or off.</p>
+      <p class="quiet" data-i18n="modes.p3">Setup checks the rule with <code>visudo -cf</code> in a root-only temp file before installing it as <code>root:wheel 0440</code>, then checks the whole sudo setup and takes the file back out if that fails. Clicking the menu item again removes the rule. Every password or sudo action is logged to <code>~/Library/Application Support/LidAwake/log.txt</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="cup">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="cup.k">05 · The cup</p>
+      <h2 data-i18n="cup.h">It only moves when something changes.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="cup.big">Outline means off, filled means on. The cup fills when Lid Awake turns on, drains when it turns off, and sloshes when you add an hour.</p>
+      <p data-i18n="cup.p">Each move takes under half a second and nothing moves in between, because the app exists to save battery. With <strong>Reduce motion</strong> on in System Settings the cup just switches. This page keeps the same rule: nothing here moves until you click.</p>
+      <div class="cupshow">
+        <div class="cupstage">
+          <svg class="cup" id="big-cup" viewBox="0 0 48 40" role="img" aria-label="The Lid Awake cup">
+            <clipPath id="clip-big"><path d="M0 40H48V40H0Z"/></clipPath>
+            <rect width="48" height="40" mask="url(#cup-empty)"/>
+            <g clip-path="url(#clip-big)"><rect width="48" height="40" mask="url(#cup-full)"/></g>
+          </svg>
+        </div>
+        <div>
+          <div class="cupbtns">
+            <button class="btn small" type="button" data-move="fill" data-i18n="cup.fill">Fill</button>
+            <button class="btn small" type="button" data-move="slosh" data-i18n="cup.slosh" disabled>Slosh</button>
+            <button class="btn small" type="button" data-move="drain" data-i18n="cup.drain" disabled>Drain</button>
+          </div>
+          <div class="strip" id="strip" aria-hidden="true"></div>
+          <p class="stripcap" id="stripcap"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="limits">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="lim.k">06 · Limits</p>
+      <h2 data-i18n="lim.h">What isn’t tested yet.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="lim.big">Four test scripts cover the risky parts: the helper’s logic with a fake <code>pmset</code>, <code>sudo</code>, <code>launchctl</code> and a fake lid; the password-free setup script against a temp folder; the app’s real Turn ON script with a fake <code>pmset</code>; and the cup animations, frame by frame. None of them call the real <code>pmset</code>.</p>
+      <p data-i18n="lim.p">These things are not covered yet:</p>
+      <ul class="untested">
+        <li data-i18n="lim.1">How the notifications look</li>
+        <li data-i18n="lim.2">How the cup animations look in the real menu bar (checked only as exported frames)</li>
+        <li data-i18n="lim.3">The overheating cut-off</li>
+        <li data-i18n="lim.4">Running lid-closed on battery alone (the 20% cut-off covers it)</li>
+        <li data-i18n="lim.5">Logging out while on in password-free mode (the user-level helper stops with your session)</li>
+        <li data-i18n="lim.6">Going to sleep when it turns itself off with the lid closed, and staying awake on an outside display (both tested only with a fake lid)</li>
+        <li data-i18n="lim.7">Add 1 hour in the default mode, where it has to replace a running root helper</li>
+        <li data-i18n="lim.8">The switch back to normal sleep when the helper can’t start, on the real system</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="install">
+  <div class="wrap cols">
+    <div>
+      <p class="kicker" data-i18n="ins.k">07 · Install</p>
+      <h2 data-i18n="ins.h">Two commands to build and install.</h2>
+    </div>
+    <div class="body">
+      <p class="big" data-i18n="ins.big">You need Xcode or the Command Line Tools, for <code>swiftc</code>. There is no package manager and no Xcode project.</p>
+      <div class="install">
+<pre class="code"><code id="install-cmds">git clone https://github.com/woody-korean/lid-awake.git
+cd lid-awake
+zsh build.sh      <span class="c" data-i18n="ins.c1"># builds ./build/Lid Awake.app (ad-hoc signed)</span>
+zsh install.sh    <span class="c" data-i18n="ins.c2"># copies it to ~/Applications and starts it</span></code></pre>
+        <button class="copy" id="copy" type="button" hidden>Copy</button>
+      </div>
+      <p data-i18n="ins.then">Then look for the cup in the menu bar.</p>
+      <details>
+        <summary data-i18n="ins.un">Uninstall</summary>
+        <ol>
+          <li data-i18n="ins.u1">If <strong>Don’t ask for my password</strong> has a ✓, click it to remove the rule (or: <code>sudo rm /etc/sudoers.d/lidawake</code>).</li>
+          <li data-i18n="ins.u2">Turn Lid Awake off, then quit it.</li>
+          <li data-i18n="ins.u3">Delete <code>~/Applications/Lid Awake.app</code> and <code>~/Library/Application Support/LidAwake</code>, and run <code>defaults delete local.lidawake</code>.</li>
+          <li data-i18n="ins.u4">Check that normal sleep is on: <code>pmset -g | grep SleepDisabled</code> should show <code>0</code> (fix with <code>sudo pmset -a disablesleep 0</code>).</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="#top">
+        <svg class="cup" viewBox="0 0 48 40" aria-hidden="true"><rect width="48" height="40" mask="url(#cup-full)"/></svg>
+        Lid Awake
+      </a>
+      <p><a href="https://github.com/woody-korean/lid-awake" data-i18n="foot.src">Source on GitHub</a></p>
+    </div>
+    <div>
+      <p data-i18n="foot.credits"><strong>Borrowed ideas.</strong> Sleeping the Mac when a session ends with the lid closed, and adding time to a running session, come from <a href="https://github.com/krishhgg/Insomnia">krishhgg/Insomnia</a>. Never switching sleep off unless something is in place to switch it back on comes from <a href="https://github.com/felix-hh/insomnia">felix-hh/insomnia</a>.</p>
+      <p data-i18n="foot.tm">Lid Awake is an independent project. Mac, MacBook and macOS are trademarks of Apple Inc.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- Languages ----------
+     English is the HTML itself. Simplified Chinese replaces every element marked data-i18n.
+     The MacBook's screen is left alone: it shows the app's real menu, which is in English. */
+  const ZH = {
+    'nav.how': '工作原理',
+    'nav.modes': '两种模式',
+    'nav.install': '安装',
+    'hero.eyebrow': 'macOS 菜单栏应用',
+    'hero.h1': '合上盖子，<br><em>继续运行。</em>',
+    'hero.lede': 'Lid Awake 让 MacBook 在合上盖子后继续运行，这样你带着电脑出门时，耗时的任务也能跑完。之后它会自动恢复正常睡眠。',
+    'hero.build': '从源码构建',
+    'hero.how': '工作原理',
+    'hero.fine': '支持 Apple 芯片、macOS 14 及以上。一个 Swift 文件加一个 shell 脚本，不需要包管理器。应用界面目前只有英文。',
+    'demo.skip': '跳到计时结束',
+    'why.k': '01 · 为什么',
+    'why.h': '<span class="nb">防睡眠工具，</span><span class="nb">管不了合盖。</span>',
+    'why.p1': 'macOS 自带的防睡眠工具 <code>caffeinate</code>，以及 Amphetamine 这类应用，只能阻止<em>闲置</em>睡眠。只要合上盖子，Mac 还是会睡眠，除非接了外接显示器。',
+    'why.p2': 'Lid Awake 切换的正是能改变这一点的那个设置：<code>pmset -a disablesleep</code>。这个设置没有官方文档，所以请把它当作“在测试过的 Mac 上可用”：Apple 芯片、macOS 26。',
+    'why.cap': '合上盖子，未接显示器',
+    'why.r1': '<code>caffeinate</code>、Amphetamine 这类应用',
+    'why.r1v': 'Mac 进入睡眠',
+    'why.r2v': 'Mac 继续运行',
+    'off.k': '02 · 自动关闭',
+    'off.h': '它会自己关掉。',
+    'off.big': '出现以下任一情况时，正常睡眠就会恢复，并有通知说明原因。',
+    'off.t1h': '计时结束',
+    'off.t1': '一小时、三小时或不限时。运行中还可以再加一小时。',
+    'off.t2h': '电量降到 20%',
+    'off.t2': '仅在未接电源时生效。',
+    'off.t3h': 'Mac 过热',
+    'off.t3': '这项检查由菜单栏应用负责，所以应用必须保持运行。',
+    'off.p': '如果那一刻盖子是合上的，Lid Awake 还会让 Mac 进入睡眠，就像平时合盖一样。如果合盖时接着外接显示器（这种情况下合盖本来就不会睡眠），它会让 Mac 保持唤醒。',
+    'off.warnh': '不要把合着盖子、仍在运行的笔记本放进拉上拉链的包里。',
+    'off.warn': 'MacBook Air 没有风扇，会发热、降频，电池也消耗得更快。',
+    'how.k': '03 · 工作原理',
+    'how.h': '<span class="nb">一个小助手</span><span class="nb">负责盯着。</span>',
+    'how.big': '开启时会启动一个安全助手，它是一个 launchd 任务：<code>local.lidawake.helper</code>。它每 3 秒检查一次计时、电量和关闭请求文件。只要其中一项要求停止，它就恢复正常睡眠，移除自己的 launchd 任务，然后退出。',
+    'how.cap': 'helper.sh 的完整循环',
+    'how.n1h': '关闭从不需要密码',
+    'how.n1': '菜单只是创建关闭请求文件，助手发现后就会恢复睡眠。',
+    'how.n2h': '没有助手，就不会保持开启',
+    'how.n2': '<code>launchctl submit</code> 可能什么都没启动却报告成功，所以开启之后会再查一次这个任务。如果任务不存在，就恢复正常睡眠并显示错误。',
+    'how.n3h': '合着盖子的 Mac 会进入睡眠',
+    'how.n3': '恢复睡眠之后，助手会立刻向 <code>ioreg</code> 确认两件事：盖子是否合上，以及此刻合盖是否会让这台 Mac 睡眠。只有两者都为“是”，才会执行 <code>pmset sleepnow</code>。',
+    'how.n4h': 'root 不会运行可编辑的文件',
+    'how.n4': '默认模式下，助手脚本内嵌在应用的二进制文件里，直接传给 <code>/bin/sh -c</code>。',
+    'modes.k': '04 · 两种模式',
+    'modes.h': '<span class="nb">输密码，</span><span class="nb">或者免密码。</span>',
+    'modes.default': '默认',
+    'modes.free': '免密码（需手动开启）',
+    'modes.on': '开启',
+    'modes.onD': '要求输入管理员密码',
+    'modes.np': '无提示',
+    'modes.off': '关闭',
+    'modes.as': '助手的运行身份',
+    'modes.asD': 'root（系统级 launchd 任务）',
+    'modes.asF': '你本人（用户级 launchd 任务）',
+    'modes.chg': '对 Mac 的改动',
+    'modes.none': '无',
+    'modes.adds': '添加 <code>/etc/<wbr>sudoers.d/<wbr>lidawake</code>',
+    'modes.p1': '免密码模式只会添加下面这一条 sudoers 规则，最前面是你的账户名：',
+    'modes.p2': '只有这两条命令可以免密码执行。其他 <code>pmset</code> 选项、shell 以及别的一切仍然需要密码。代价是：任何以你的账户运行的应用，也都能开启或关闭合盖模式。',
+    'modes.p3': '设置时，会先在仅 root 可访问的临时文件里用 <code>visudo -cf</code> 检查这条规则，再以 <code>root:wheel 0440</code> 安装；随后检查整个 sudo 配置，如果失败就把文件撤回。再次点击该菜单项即可移除规则。每一次密码或 sudo 操作都会记录到 <code>~/Library/Application Support/LidAwake/log.txt</code>。',
+    'cup.k': '05 · 杯子',
+    'cup.h': '<span class="nb">只有状态变化时，</span><span class="nb">它才会动。</span>',
+    'cup.big': '空杯表示关闭，满杯表示开启。Lid Awake 开启时杯子注满，关闭时流空，加一小时时会晃一下。',
+    'cup.p': '每个动作不到半秒，其余时间什么都不动，因为这个应用本来就是为了省电。在系统设置中打开<strong>减弱动态效果</strong>后，杯子会直接切换。这个页面也遵守同样的规则：你不点击，就没有任何东西在动。',
+    'cup.fill': '注满',
+    'cup.slosh': '晃动',
+    'cup.drain': '流空',
+    'lim.k': '06 · 局限',
+    'lim.h': '<span class="nb">尚未测试的部分。</span>',
+    'lim.big': '四个测试脚本覆盖了有风险的部分：用假的 <code>pmset</code>、<code>sudo</code>、<code>launchctl</code> 和假的盖子测试助手的逻辑；在临时文件夹里测试免密码设置脚本；用假的 <code>pmset</code> 测试应用真实的开启脚本；以及逐帧检查杯子动画。它们都不会调用真正的 <code>pmset</code>。',
+    'lim.p': '以下内容尚未覆盖：',
+    'lim.1': '通知的实际外观',
+    'lim.2': '杯子动画在真实菜单栏里的效果（只检查过导出的帧）',
+    'lim.3': '过热时的自动关闭',
+    'lim.4': '仅靠电池合盖运行（有 20% 电量自动关闭兜底）',
+    'lim.5': '免密码模式下开启时注销登录（用户级助手会随会话一起停止）',
+    'lim.6': '合盖状态下自动关闭后进入睡眠，以及接外接显示器时保持唤醒（两者都只用假的盖子测试过）',
+    'lim.7': '默认模式下的 Add 1 hour，此时需要替换正在运行的 root 助手',
+    'lim.8': '在真实系统上，助手无法启动时恢复正常睡眠',
+    'ins.k': '07 · 安装',
+    'ins.h': '<span class="nb">两条命令，</span><span class="nb">完成构建和安装。</span>',
+    'ins.big': '需要 Xcode 或 Command Line Tools，用来提供 <code>swiftc</code>。没有包管理器，也没有 Xcode 工程。',
+    'ins.c1': '# 构建 ./build/Lid Awake.app（ad-hoc 签名）',
+    'ins.c2': '# 复制到 ~/Applications 并启动',
+    'ins.then': '然后在菜单栏里找那个杯子。',
+    'ins.un': '卸载',
+    'ins.u1': '如果 <strong>Don’t ask for my password</strong> 前面有 ✓，点击它移除规则（或执行 <code>sudo rm /etc/sudoers.d/lidawake</code>）。',
+    'ins.u2': '关闭 Lid Awake，然后退出。',
+    'ins.u3': '删除 <code>~/Applications/Lid Awake.app</code> 和 <code>~/Library/Application Support/LidAwake</code>，并执行 <code>defaults delete local.lidawake</code>。',
+    'ins.u4': '确认正常睡眠已恢复：<code>pmset -g | grep SleepDisabled</code> 应显示 <code>0</code>（否则执行 <code>sudo pmset -a disablesleep 0</code> 修复）。',
+    'foot.src': 'GitHub 上的源码',
+    'foot.credits': '<strong>借鉴的想法。</strong>合盖状态下会话结束时让 Mac 睡眠，以及为运行中的会话加时，来自 <a href="https://github.com/krishhgg/Insomnia">krishhgg/Insomnia</a>。除非已有机制能把睡眠恢复回来，否则绝不关闭睡眠，这一点来自 <a href="https://github.com/felix-hh/insomnia">felix-hh/insomnia</a>。',
+    'foot.tm': 'Lid Awake 是独立项目。Mac、MacBook 和 macOS 是 Apple Inc. 的商标。',
+  };
+
+  // Text the script writes itself. A function takes the values that go into the sentence.
+  const T = {
+    en: {
+      title: 'Lid Awake: keep a MacBook running with the lid closed',
+      desc: 'A small macOS menu bar app that keeps a MacBook running with the lid closed, and switches normal sleep back on by itself.',
+      navLabel: 'Sections',
+      cupLabel: 'The Lid Awake cup',
+      closeLid: 'Close the lid',
+      openLid: 'Open the lid',
+      try: 'Try it: pick a duration in the menu, then close the lid.',
+      onTimer: 'On. In the default mode macOS asks for your admin password first. The safety helper now checks the timer and the battery every 3 seconds. Now close the lid.',
+      onNoLimit: 'On, with no time limit. The battery and heat cut-offs still apply. Now close the lid.',
+      added: 'One more hour. Like turning on, this asks for your password unless password-free mode is set up.',
+      off: 'Off. The menu created the off-request file and the helper switched normal sleep back on. No password needed.',
+      endedClosed: 'The timer ended with the lid closed, so the Mac is asleep now, the way a closed Mac normally is.',
+      endedOpen: 'The timer ended and normal sleep is back on. The helper removed its own launchd job and exited.',
+      closedOnTimer: 'The lid is closed and the job keeps running. Skip to the end of the timer to see what happens next.',
+      closedOn: 'The lid is closed and the job keeps running.',
+      closedOff: 'With Lid Awake off, closing the lid sleeps the Mac as usual.',
+      openOn: 'Lid open. Lid Awake is still on.',
+      openPending: 'Lid open. The notification says why Lid Awake turned off.',
+      open: 'Lid open.',
+      pwfree: 'That item sets up password-free mode. It adds one sudoers rule, shown under Modes.',
+      quit: 'In the app this quits the menu bar icon. Here, click the cup to open the menu again.',
+      stRunning: 'Still running.',
+      stAsleep: 'Asleep.',
+      stUntil: time => `Lid closed, Mac awake. Normal sleep comes back at ${time}.`,
+      stNoLimit: 'Lid closed, Mac awake, until you turn it off, the battery reaches 20% or the Mac gets hot.',
+      stOff: 'Lid closed, Mac asleep. Whatever was running waits until you open it.',
+      stEnded: 'The timer ended. The helper switched normal sleep back on, saw that the lid was closed, and put the Mac to sleep.',
+      strip: (move, count) => `${move}: ${count} frames at 30 a second, then the plain cup`,
+      copy: 'Copy',
+      copied: 'Copied',
+      copyFailed: 'Press ⌘C',
+    },
+    zh: {
+      title: 'Lid Awake：合上盖子，MacBook 继续运行',
+      desc: '一个小巧的 macOS 菜单栏应用，让 MacBook 在合上盖子后继续运行，并会自动恢复正常睡眠。',
+      navLabel: '页面导航',
+      cupLabel: 'Lid Awake 的杯子',
+      closeLid: '合上盖子',
+      openLid: '打开盖子',
+      try: '试一试：在菜单里选一个时长，然后合上盖子。',
+      onTimer: '已开启。默认模式下，macOS 会先要求输入管理员密码。安全助手现在每 3 秒检查一次计时和电量。接下来合上盖子试试。',
+      onNoLimit: '已开启，不限时长。低电量和过热时仍会自动关闭。接下来合上盖子试试。',
+      added: '又加了一小时。和开启时一样，除非已设置免密码模式，否则需要输入密码。',
+      off: '已关闭。菜单创建了关闭请求文件，助手随即恢复了正常睡眠，不需要密码。',
+      endedClosed: '计时结束时盖子是合上的，所以 Mac 已经进入睡眠，和平时合盖一样。',
+      endedOpen: '计时结束，正常睡眠已恢复。助手移除了自己的 launchd 任务并退出。',
+      closedOnTimer: '盖子合上了，任务仍在运行。点“跳到计时结束”，看看接下来会发生什么。',
+      closedOn: '盖子合上了，任务仍在运行。',
+      closedOff: 'Lid Awake 关闭时，合上盖子，Mac 会照常睡眠。',
+      openOn: '盖子已打开，Lid Awake 仍处于开启状态。',
+      openPending: '盖子已打开。通知里说明了 Lid Awake 关闭的原因。',
+      open: '盖子已打开。',
+      pwfree: '这一项用来设置免密码模式，会添加一条 sudoers 规则，详见“两种模式”。',
+      quit: '在真实应用中，这会退出菜单栏图标。在这里，点击杯子可以重新打开菜单。',
+      stRunning: '仍在运行。',
+      stAsleep: '已睡眠。',
+      stUntil: time => `盖子已合上，Mac 保持唤醒。${time} 恢复正常睡眠。`,
+      stNoLimit: '盖子已合上，Mac 保持唤醒，直到你手动关闭、电量降到 20% 或 Mac 过热。',
+      stOff: '盖子已合上，Mac 已睡眠。正在运行的任务会暂停，直到你打开盖子。',
+      stEnded: '计时结束。助手恢复了正常睡眠，发现盖子是合上的，于是让 Mac 进入睡眠。',
+      strip: (move, count) => `${{ fill: '注满', slosh: '晃动', drain: '流空' }[move]}：每秒 30 帧，共 ${count} 帧，最后回到静态的杯子`,
+      copy: '复制',
+      copied: '已复制',
+      copyFailed: '请按 ⌘C',
+    },
+  };
+
+  function pickLang() {
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked === 'zh' || asked === 'en') return asked;
+    try {
+      const saved = localStorage.getItem('lidawake-lang');
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch {}
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return /^zh(-(cn|sg|hans.*))?$/i.test(first) ? 'zh' : 'en';   // Traditional Chinese readers get English
+  }
+  let lang = pickLang();
+  const t = (key, ...values) => {
+    const text = T[lang][key];
+    return typeof text === 'function' ? text(...values) : text;
+  };
+  const marked = [...document.querySelectorAll('[data-i18n]')];
+  const english = new Map(marked.map(node => [node, node.innerHTML]));
+
+  /* ---------- The cup ----------
+     Same idea as the app (main.swift, "Cup animation"): below a rippled surface the filled cup
+     shows, above it the outline. The frame levels and the 30 fps pace are the app's own numbers. */
+  const W = 48, H = 40, WAVE = 2.4, LOW = 0.05, HIGH = 0.93;
+  const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1));
+  const MOVES = {
+    fill: seq(12, i => LOW + (HIGH - LOW) * i / 12),
+    drain: seq(10, i => HIGH - (HIGH - LOW) * i / 10),
+    slosh: seq(12, i => HIGH - 0.45 * Math.sin(i / 12 * Math.PI)),
+  };
+  const framesOf = move => MOVES[move].map((level, i) => [level, i * 0.9]);
+
+  function belowSurface(level, ripple) {
+    const mid = -WAVE + level * (H + 2 * WAVE);
+    let d = `M0 ${H}`;
+    for (let x = 0; x <= W; x++) {
+      d += `L${x} ${(H - mid - WAVE * Math.sin(x / W * 4 * Math.PI + ripple)).toFixed(2)}`;
+    }
+    return `${d}L${W} ${H}Z`;
+  }
+  const setCup = (svg, level, ripple = 0) => $('clipPath path', svg).setAttribute('d', belowSurface(level, ripple));
+
+  const running = new WeakMap();
+  function playCup(svg, move, endOn) {
+    clearInterval(running.get(svg));
+    const frames = reduceMotion.matches ? [] : framesOf(move);
+    frames.push([endOn ? 1 : 0, 0]);                 // every move ends on the plain cup
+    let next = 0;
+    const step = () => {
+      setCup(svg, ...frames[next]);
+      if (++next === frames.length) clearInterval(running.get(svg));
+    };
+    running.set(svg, setInterval(step, 1000 / 30));
+    step();
+  }
+
+  /* ---------- The MacBook ---------- */
+  const mac = $('#mac'), lid = $('#lid'), statusBtn = $('#cup-status'), mbCup = $('#mb-cup'), mbLabel = $('#mb-label'),
+        menu = $('#menu'), note = $('#note'), lidBtn = $('#lid-btn'), skipBtn = $('#skip-btn'), narration = $('#narration');
+  const S = { on: false, end: 0, closed: false, pending: null };   // end: when the timer runs out, in ms; 0 = no limit
+
+  const pad = n => String(n).padStart(2, '0');
+  const hhmm = date => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const left = () => S.end ? Math.max(0, (S.end - Date.now()) / 1000) : 0;
+  const until = () => hhmm(new Date(S.end));
+  const minutes = seconds => Math.floor(Math.ceil(seconds) / 60);
+  const remaining = seconds => { const m = minutes(seconds); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  const barLabel = seconds => { const m = minutes(seconds); return m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)}` : `${m}m`; };
+
+  // What was said last is kept as keys, so it can be said again in the other language.
+  let said = ['try'], status = ['stAsleep', 'stOff'];
+  function say(key, ...values) {
+    said = [key, ...values];
+    narration.textContent = t(key, ...values);
+  }
+  function closedStatus(titleKey, bodyKey, ...values) {
+    status = [titleKey, bodyKey, ...values];
+    $('#st-title').textContent = t(titleKey);
+    $('#st-body').textContent = t(bodyKey, ...values);
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  }
+  function action(text, run) {
+    const node = el('button', 'mi', text);
+    node.type = 'button';
+    node.setAttribute('role', 'menuitem');
+    node.addEventListener('click', () => { closeMenu(); if (run) run(); });
+    return node;
+  }
+
+  // The same items, in the same order, as rebuild() in main.swift.
+  function renderMenu() {
+    const rows = S.on ? [
+      el('div', 'info title', 'Lid Awake is ON'),
+      el('div', 'info', S.end ? `Until ${until()} · ${remaining(left())} left` : 'No time limit · turn it off when you’re done'),
+      el('div', 'info', 'Battery 82% · on battery'),
+      el('hr'),
+      action('Turn OFF', turnOff),
+      S.end ? action('Add 1 hour', addHour) : null,
+    ] : [
+      el('div', 'info title', 'Lid Awake is OFF'),
+      el('div', 'info', 'Your Mac sleeps when you close the lid.'),
+      el('hr'),
+      el('div', 'info head', 'Stay awake with the lid closed'),
+      action('For 1 hour', () => turnOn(3600)),
+      action('For 3 hours', () => turnOn(3 * 3600)),
+      action('Until I turn it off', () => turnOn(0)),
+    ];
+    rows.push(
+      el('hr'),
+      el('div', 'info', 'Turns off by itself at 20% battery or if the Mac gets hot'),
+      action('Don’t ask for my password…', () => { say('pwfree'); $('#modes').scrollIntoView(); }),
+      el('hr'),
+      action(S.on ? 'Quit menu icon (stays ON)' : 'Quit', () => say('quit')),
+    );
+    menu.replaceChildren(...rows.filter(Boolean));
+  }
+
+  function openMenu(focusFirst) {
+    expireIfDue();
+    hideNote();
+    renderMenu();
+    menu.hidden = false;
+    statusBtn.setAttribute('aria-expanded', 'true');
+    if (focusFirst) $('.mi', menu).focus();
+  }
+  function closeMenu() {
+    menu.hidden = true;
+    statusBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function showNote(title, body) {
+    if (S.closed) { S.pending = [title, body]; return; }
+    $('#note-title').textContent = title;
+    $('#note-body').textContent = body;
+    note.hidden = false;
+    note.classList.remove('show');
+    void note.offsetWidth;                           // restart the slide-in
+    note.classList.add('show');
+  }
+  function hideNote() { note.hidden = true; }
+
+  function paint() {
+    const now = new Date();
+    $('#mb-date').textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+    $('#mb-time').textContent = hhmm(now);
+    mbLabel.textContent = S.on && S.end ? barLabel(left()) : '';
+    statusBtn.setAttribute('aria-label', S.on ? 'Lid Awake: ON' : 'Lid Awake: OFF');
+    skipBtn.disabled = !(S.on && S.end);
+    lidBtn.textContent = t(S.closed ? 'openLid' : 'closeLid');
+    lidBtn.classList.toggle('primary', S.on && !S.closed);
+    mac.dataset.lid = S.closed ? 'closed' : 'open';
+    lid.inert = S.closed;
+  }
+
+  function turnOn(seconds, added) {
+    const wasOn = S.on;
+    S.on = true;
+    S.end = seconds ? Date.now() + seconds * 1000 : 0;
+    playCup(mbCup, wasOn ? 'slosh' : 'fill', true);
+    paint();
+    showNote('Lid Awake: ON', seconds ? `Stays awake with the lid closed until ${until()}.` : 'Stays awake with the lid closed until you turn it off.');
+    say(added ? 'added' : seconds ? 'onTimer' : 'onNoLimit');
+  }
+  function addHour() { turnOn(left() + 3600, true); }
+  function turnOff() {
+    S.on = false;
+    S.end = 0;
+    playCup(mbCup, 'drain', false);
+    paint();
+    showNote('Lid Awake: OFF', 'Your Mac sleeps normally when you close the lid.');
+    say('off');
+  }
+  function timerEnds() {
+    if (!(S.on && S.end)) return;
+    S.on = false;
+    S.end = 0;
+    playCup(mbCup, 'drain', false);
+    paint();
+    showNote('Lid Awake turned off', 'Because the timer ended. Your Mac sleeps normally again.');
+    if (S.closed) {
+      closedStatus('stAsleep', 'stEnded');
+      say('endedClosed');
+    } else {
+      say('endedOpen');
+    }
+  }
+  // If the page stayed open until the real end time, the timer has ended.
+  function expireIfDue() { if (S.on && S.end && Date.now() >= S.end) timerEnds(); }
+  function toggleLid() {
+    expireIfDue();
+    S.closed = !S.closed;
+    if (S.closed) {
+      closeMenu();
+      hideNote();
+      if (S.on) {
+        if (S.end) closedStatus('stRunning', 'stUntil', until()); else closedStatus('stRunning', 'stNoLimit');
+        say(S.end ? 'closedOnTimer' : 'closedOn');
+      } else {
+        closedStatus('stAsleep', 'stOff');
+        say('closedOff');
+      }
+      paint();
+    } else {
+      paint();
+      say(S.on ? 'openOn' : S.pending ? 'openPending' : 'open');
+      if (S.pending) { const [title, body] = S.pending; S.pending = null; showNote(title, body); }
+    }
+  }
+
+  statusBtn.addEventListener('click', event => {
+    if (menu.hidden) openMenu(event.detail === 0); else closeMenu();   // detail 0: opened from the keyboard
+  });
+  $('.screen').addEventListener('click', event => {
+    if (!menu.contains(event.target) && !statusBtn.contains(event.target)) closeMenu();
+    if (note.contains(event.target)) hideNote();
+  });
+  menu.addEventListener('keydown', event => {
+    const items = [...menu.querySelectorAll('.mi')];
+    const at = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); items[(at + 1) % items.length].focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
+    else if (event.key === 'Escape') { closeMenu(); statusBtn.focus(); }
+  });
+  lidBtn.addEventListener('click', toggleLid);
+  skipBtn.addEventListener('click', timerEnds);
+
+  /* ---------- The cup on its own ---------- */
+  const bigCup = $('#big-cup'), strip = $('#strip'), moveBtns = [...document.querySelectorAll('[data-move]')];
+  let bigOn = false, shown = 'fill';
+  const SVG = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    return node;
+  }
+  function showStrip(move) {
+    shown = move;
+    strip.replaceChildren(...framesOf(move).map(([level, ripple], i) => {
+      const svg = svgEl('svg', { class: 'cup', viewBox: `0 0 ${W} ${H}` });
+      const clip = svgEl('clipPath', { id: `clip-strip-${i}` });
+      clip.append(svgEl('path', { d: belowSurface(level, ripple) }));
+      const full = svgEl('g', { 'clip-path': `url(#clip-strip-${i})` });
+      full.append(svgEl('rect', { width: W, height: H, mask: 'url(#cup-full)' }));
+      svg.append(clip, svgEl('rect', { width: W, height: H, mask: 'url(#cup-empty)' }), full);
+      return svg;
+    }));
+    $('#stripcap').textContent = t('strip', move, MOVES[move].length);
+  }
+  moveBtns.forEach(button => button.addEventListener('click', () => {
+    const move = button.dataset.move;
+    bigOn = move !== 'drain';
+    playCup(bigCup, move, bigOn);
+    showStrip(move);
+    moveBtns.forEach(b => { b.disabled = (b.dataset.move === 'fill') === bigOn; });
+  }));
+
+  /* ---------- Copy ---------- */
+  const copy = $('#copy');
+  if (navigator.clipboard) {
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      const text = $('#install-cmds').textContent.split('\n').map(line => line.replace(/\s+#.*$/, '')).join('\n');
+      try { await navigator.clipboard.writeText(text); copy.textContent = t('copied'); }
+      catch { copy.textContent = t('copyFailed'); }
+      setTimeout(() => { copy.textContent = t('copy'); }, 1600);
+    });
+  }
+
+  /* ---------- Putting the page in one language ---------- */
+  const langBtn = $('#lang-btn');
+  function applyLang() {
+    const zh = lang === 'zh';
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    for (const node of marked) node.innerHTML = (zh && ZH[node.dataset.i18n]) || english.get(node);
+    document.title = t('title');
+    $('meta[name="description"]').content = t('desc');
+    $('#nav').setAttribute('aria-label', t('navLabel'));
+    bigCup.setAttribute('aria-label', t('cupLabel'));
+    langBtn.textContent = zh ? 'English' : '中文';         // the button names the other language, in that language
+    langBtn.lang = zh ? 'en' : 'zh-CN';
+    copy.textContent = t('copy');
+    say(...said);
+    closedStatus(...status);
+    showStrip(shown);
+    paint();
+  }
+  langBtn.hidden = false;
+  langBtn.addEventListener('click', () => {
+    lang = lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('lidawake-lang', lang); } catch {}
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    history.replaceState(null, '', url);
+    applyLang();
+  });
+
+  renderMenu();
+  applyLang();
+})();
+</script>
+</body>
+</html>

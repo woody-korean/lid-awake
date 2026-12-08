@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" width="760" height="480" role="img" aria-label="A MacBook with the Lid Awake menu open under the cup in its menu bar">
+  <!-- A drawing of the app's menu for the README. The live version is the demo in index.html. -->
+  <defs>
+    <clipPath id="screen"><rect x="51" y="21" width="658" height="416" rx="8"/></clipPath>
+    <linearGradient id="wall" x1="0" y1="0" x2=".55" y2="1">
+      <stop offset="0" stop-color="#2c1b13"/><stop offset="1" stop-color="#130d0a"/>
+    </linearGradient>
+    <radialGradient id="glow-orange" cx=".12" cy="1.05" r="1">
+      <stop offset="0" stop-color="#d17a2c"/><stop offset=".58" stop-color="#d17a2c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-plum" cx=".95" cy="0" r=".78">
+      <stop offset="0" stop-color="#6a2f55"/><stop offset=".62" stop-color="#6a2f55" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-brown" cx=".6" cy=".6" r=".6">
+      <stop offset="0" stop-color="#7a3b1e"/><stop offset=".7" stop-color="#7a3b1e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dad5cf"/><stop offset=".55" stop-color="#a59f98"/><stop offset="1" stop-color="#7c7670"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity=".45"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-300%" width="120%" height="700%"><feGaussianBlur stdDeviation="6"/></filter>
+
+    <path id="bowl" d="M9 11C9 22.5 13.5 28.5 22 28.5S35 22.5 35 11"/>
+    <ellipse id="rim" cx="22" cy="11" rx="13" ry="4.2"/>
+    <mask id="cup" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="40">
+      <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="22" cy="31.5" rx="19.5" ry="6"/>
+        <g fill="#000" stroke="#000" stroke-width="6.4"><use href="#bowl"/><use href="#rim"/></g>
+        <path d="M34.5 14.6C39.6 13.4 43.4 15.4 43 18.6S38.4 23.4 33 22.4"/>
+        <g fill="#000" stroke="none"><use href="#bowl"/><use href="#rim"/></g>
+        <use href="#bowl"/><use href="#rim"/>
+      </g>
+    </mask>
+  </defs>
+
+  <ellipse cx="380" cy="469" rx="330" ry="5" fill="#000" opacity=".22" filter="url(#soft)"/>
+
+  <!-- lid and screen -->
+  <rect x="40" y="10" width="680" height="441" rx="17" fill="#0d0b0a" stroke="#3d3833" stroke-width="1.5"/>
+  <g clip-path="url(#screen)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, Arial, sans-serif" font-size="13.5">
+    <rect x="51" y="21" width="658" height="416" fill="url(#wall)"/>
+    <rect x="51" y="21" width="658" height="416" fill="url(#glow-orange)"/>
+    <rect x="51" y="21" width="658" height="416" fill="url(#glow-plum)"/>
+    <rect x="51" y="21" width="658" height="416" fill="url(#glow-brown)"/>
+
+    <!-- a long job in a terminal window -->
+    <g filter="url(#lift)">
+      <rect x="84" y="120" width="362" height="114" rx="10" fill="#14100e" fill-opacity=".93" stroke="#fff" stroke-opacity=".2" stroke-width=".5"/>
+    </g>
+    <path d="M84 148V130a10 10 0 0 1 10-10h342a10 10 0 0 1 10 10v18Z" fill="#fff" fill-opacity=".07"/>
+    <g fill="#5b524c"><circle cx="99" cy="134" r="5.2"/><circle cx="116" cy="134" r="5.2"/><circle cx="133" cy="134" r="5.2"/></g>
+    <text x="265" y="138.5" text-anchor="middle" font-size="12.5" fill="#fff" fill-opacity=".65">backup</text>
+    <g font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#ebe1d5">
+      <text x="98" y="168"><tspan fill-opacity=".55">~ $</tspan> rsync -a ~/Projects /Volumes/Backup</text>
+      <text x="98" y="185.5" fill-opacity=".55">sending incremental file list</text>
+      <text x="98" y="203">Projects/render/frame_0412.exr</text>
+      <rect x="98" y="209" width="6" height="12"/>
+    </g>
+
+    <!-- menu bar -->
+    <rect x="51" y="21" width="658" height="27" fill="#18100c" fill-opacity=".5"/>
+    <g fill="#fff" font-weight="500">
+      <circle cx="68.5" cy="34.5" r="5.5"/>
+      <text x="85" y="39.3"><tspan font-weight="700">Terminal</tspan><tspan dx="17">Shell</tspan><tspan dx="17">Edit</tspan><tspan dx="17">View</tspan></text>
+      <rect x="546" y="24.5" width="38" height="20" rx="5" fill-opacity=".22"/>
+      <rect width="48" height="40" mask="url(#cup)" transform="translate(554 25.3) scale(.458)"/>
+      <text x="700" y="39.3" text-anchor="end">Tue Dec 8  9:41</text>
+    </g>
+    <path d="M334 21h92v13a9 9 0 0 1-9 9h-74a9 9 0 0 1-9-9Z" fill="#0d0b0a"/>
+
+    <!-- the Lid Awake menu, with the wording from main.swift -->
+    <g filter="url(#lift)">
+      <rect x="318" y="51" width="384" height="249" rx="8" fill="#2c2520" fill-opacity=".95" stroke="#fff" stroke-opacity=".2" stroke-width=".5"/>
+    </g>
+    <g fill="#f4eee8">
+      <text x="334" y="72" font-weight="600">Lid Awake is OFF</text>
+      <text x="334" y="95" fill-opacity=".5">Your Mac sleeps when you close the lid.</text>
+      <rect x="334" y="107" width="352" height="1" fill-opacity=".14"/>
+      <text x="334" y="129" font-size="11.5" font-weight="600" fill-opacity=".5">Stay awake with the lid closed</text>
+      <rect x="323" y="135" width="374" height="23" rx="5" fill="#cc7a26"/>
+      <text x="334" y="151" fill="#fff">For 1 hour</text>
+      <text x="334" y="174">For 3 hours</text>
+      <text x="334" y="197">Until I turn it off</text>
+      <rect x="334" y="209" width="352" height="1" fill-opacity=".14"/>
+      <text x="334" y="231" fill-opacity=".5">Turns off by itself at 20% battery or if the Mac gets hot</text>
+      <text x="334" y="254">Don’t ask for my password…</text>
+      <rect x="334" y="266" width="352" height="1" fill-opacity=".14"/>
+      <text x="334" y="288">Quit</text>
+    </g>
+  </g>
+
+  <!-- base -->
+  <path d="M3 451h754v1a13 13 0 0 1-13 13H16a13 13 0 0 1-13-13Z" fill="url(#base)"/>
+  <path d="M325 451h110a6 6 0 0 1-6 6H331a6 6 0 0 1-6-6Z" fill="#8a847d"/>
+</svg>
