@@ -121,3 +121,7 @@ Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--pr
 
 - Sleeping the Mac when a session ends with the lid closed, and adding time to a running session: [krishhgg/Insomnia](https://github.com/krishhgg/Insomnia).
 - Never switching sleep off unless something is in place to switch it back on: [felix-hh/insomnia](https://github.com/felix-hh/insomnia).
+
+## License
+
+[MIT](LICENSE).
