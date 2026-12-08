@@ -1,8 +1,36 @@
+<div align="center">
+
+<img src="docs/cup.svg" width="72" alt="">
+
 # Lid Awake
+
+**Close the lid. Keep it running.**
+
+[Website and live demo](https://woody-korean.github.io/lid-awake/) · [简体中文](https://woody-korean.github.io/lid-awake/?lang=zh) · [Install](#build-and-install) · [How it works](#how-it-works)
+
+<a href="https://woody-korean.github.io/lid-awake/"><img src="docs/demo.svg" width="720" alt="A MacBook with the Lid Awake menu open under the cup in its menu bar. The menu says: Lid Awake is OFF. Stay awake with the lid closed: for 1 hour, for 3 hours, or until I turn it off."></a>
+
+</div>
 
 A small macOS menu bar app that keeps a MacBook running with the lid closed — for example, to let a long job keep working while you carry the laptop somewhere — and switches normal sleep back on by itself.
 
-Under the hood it toggles `pmset -a disablesleep 1|0`. macOS's own keep-awake tools (`caffeinate`, Amphetamine-style apps) only stop *idle* sleep; closing the lid still sleeps the Mac unless an external display is connected. `disablesleep` is undocumented, so treat it as "works on the Macs it was tested on" (Apple Silicon, macOS 26).
+Under the hood it toggles `pmset -a disablesleep 1|0`. macOS's own keep-awake tools (`caffeinate`, Amphetamine-style apps) only stop *idle* sleep; closing the lid still sleeps the Mac unless an external display is connected.
+
+> [!NOTE]
+> `disablesleep` is undocumented, so treat it as "works on the Macs it was tested on" (Apple Silicon, macOS 26).
+
+## Build and install
+
+Needs Xcode (or the Command Line Tools) for `swiftc`. Builds for Apple Silicon, macOS 14 or later.
+
+```bash
+git clone https://github.com/woody-korean/lid-awake.git
+cd lid-awake
+zsh build.sh      # builds ./build/Lid Awake.app (ad-hoc signed)
+zsh install.sh    # copies it to ~/Applications and starts it
+```
+
+Then look for the cup in the menu bar. To remove it again, see [Uninstall](#uninstall).
 
 ## Using it
 
@@ -17,7 +45,8 @@ The cup fills when Lid Awake turns on, drains when it turns off, and sloshes whe
 
 It turns itself off when the timer ends, when the battery drops to 20% while unplugged, or when the Mac gets hot (the hot check needs the menu bar app to be running). A notification says why. If the lid is closed at that moment, it also puts the Mac to sleep, the way a closed Mac normally is. With the lid closed on an outside display, where closing the lid doesn't sleep the Mac, it leaves the Mac awake.
 
-**Don't leave a closed, awake laptop in a zipped bag.** A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.
+> [!WARNING]
+> **Don't leave a closed, awake laptop in a zipped bag.** A MacBook Air has no fan; it will get hot and throttle, and the battery drains faster.
 
 ## How it works
 
@@ -27,7 +56,7 @@ Right after switching normal sleep back on, the helper asks macOS (`ioreg`) two 
 
 Lid-closed mode is never left on without the helper. `launchctl submit` can report success without starting anything, so Turn ON looks the job up afterwards; if it isn't there, it switches normal sleep back on and shows an error.
 
-There are two modes:
+### Two modes
 
 | | Default | Password-free (opt-in) |
 |---|---|---|
@@ -47,15 +76,6 @@ Only those two command lines become password-free — other `pmset` options, she
 In the default mode the helper script is embedded in the app binary and passed to `/bin/sh -c`, so root never runs a separate, editable script file.
 
 Every password or sudo action is logged to `~/Library/Application Support/LidAwake/log.txt`.
-
-## Build and install
-
-Needs Xcode (or the Command Line Tools) for `swiftc`.
-
-```bash
-zsh build.sh      # builds ./build/Lid Awake.app (ad-hoc signed)
-zsh install.sh    # copies it to ~/Applications and starts it
-```
 
 ## Tests
 
@@ -90,14 +110,14 @@ Debug flags on the binary (`build/Lid Awake.app/Contents/MacOS/LidAwake`): `--pr
 - **Add 1 hour** in the default (password) mode, where it has to replace a running root helper. In password-free mode, turning on twice in a row was checked on the real system and replaced the helper; clicking the menu item itself was not
 - The switch back to normal sleep when the helper can't start. It is tested for the password Turn ON script with a fake `pmset`, but not for the password-free path and not on the real system
 
-## Borrowed ideas
-
-- Sleeping the Mac when a session ends with the lid closed, and adding time to a running session: [krishhgg/Insomnia](https://github.com/krishhgg/Insomnia).
-- Never switching sleep off unless something is in place to switch it back on: [felix-hh/insomnia](https://github.com/felix-hh/insomnia).
-
 ## Uninstall
 
 1. If **Don’t ask for my password** has a ✓, click it to remove the rule (or: `sudo rm /etc/sudoers.d/lidawake`).
 2. Turn Lid Awake off, then quit it.
 3. Delete `~/Applications/Lid Awake.app`, `~/Library/Application Support/LidAwake`, and run `defaults delete local.lidawake`.
 4. Check that normal sleep is on: `pmset -g | grep SleepDisabled` should show `0` (fix with `sudo pmset -a disablesleep 0`).
+
+## Borrowed ideas
+
+- Sleeping the Mac when a session ends with the lid closed, and adding time to a running session: [krishhgg/Insomnia](https://github.com/krishhgg/Insomnia).
+- Never switching sleep off unless something is in place to switch it back on: [felix-hh/insomnia](https://github.com/felix-hh/insomnia).
